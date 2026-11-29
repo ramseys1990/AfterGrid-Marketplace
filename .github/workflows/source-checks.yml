@@ -33,3 +33,15 @@ jobs:
           else
             .venv/bin/python tools/static_catalog.py check catalog
           fi
+      - name: Check content index and prior revision
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA:content-catalog/index.json" 2>/dev/null; then
+            prior="$(mktemp)"
+            git show "$BASE_SHA:content-catalog/index.json" > "$prior"
+            .venv/bin/python tools/check_content_catalog.py content-catalog --previous "$prior"
+            rm -f "$prior"
+          else
+            .venv/bin/python tools/check_content_catalog.py content-catalog
+          fi
