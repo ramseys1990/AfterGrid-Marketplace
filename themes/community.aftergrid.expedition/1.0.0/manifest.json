@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "community.aftergrid.expedition",
+  "type": "theme",
+  "version": "1.0.0",
+  "name": "Expedition",
+  "description": "Forest-inspired palettes with muted greens and high-contrast text.",
+  "publisher": "AfterGrid",
+  "license": "MIT",
+  "source_url": "https://github.com/ramseys1990/AfterGrid-Marketplace",
+  "compatibility": {
+    "theme_api": 1,
+    "core_min": "0.8.26",
+    "core_max_exclusive": "1.2.0"
+  },
+  "artifact": {
+    "file": "theme.json",
+    "size_bytes": 600,
+    "sha256": "d95c328c486eb83de34df2d8d0e636d51b0d25caa941a048fcbd712d30442092"
+  }
+}
