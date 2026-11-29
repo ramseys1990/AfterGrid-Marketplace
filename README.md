@@ -27,15 +27,15 @@ The AfterGrid Marketplace is the curated community repository for extending [Aft
 
 Our goal is to make useful additions easy to discover, review and install without requiring users to manage Docker commands, separate accounts or another server. Prepare online; keep using your installed resources locally when the internet is unavailable.
 
-> **Development preview:** Catalog revision 2 is live with Expedition, our first reviewed theme. Theme discovery, local caching and native installation are merged into AfterGrid's development source; automated exact-package installation and restore tests passed. Live WAN/LAN and full release acceptance remain in progress. The marketplace is optional and does not block AfterGrid's core operation.
+> **Development preview:** The theme and content catalogs are live with Expedition and two reviewed Wikipedia archives. Native theme installation, content acquisition and disconnected restore/reading have passed disposable acceptance tests on the development core. Live WAN/LAN and full release acceptance remain in progress. The marketplace is optional and does not block AfterGrid's core operation.
 
 ## Discover the catalog
 
 | Category | What to expect | Development status |
 | --- | --- | --- |
 | **Themes** | Community-created light and dark palettes for the AfterGrid portal | Development preview; Expedition listed |
-| **Knowledge & education** | Curated offline reference libraries, guides and lessons | Planned |
-| **Maps** | Regional offline map and routing packs | Planned |
+| **Knowledge & education** | Curated offline reference libraries, guides and lessons | Development preview; two verified ZIM listings |
+| **Maps** | Regional offline map and routing packs | Native handoff implemented; regional acceptance in progress |
 | **Applications** | Reviewed optional applications using supported native deployment paths | Planned; separate security review required |
 | **Collections** | Curated groups of compatible resources for specific preparedness needs | Planned |
 
@@ -55,6 +55,15 @@ Forest-inspired greens, understated surfaces and high-contrast typography. Exped
 
 Expedition is listed in [catalog revision 2](catalog/index.json). The source, exact artifact integrity, and fixture-transport core installation tests passed. Actual connected and disconnected appliance acceptance remains in progress.
 
+### First content packs
+
+| Pack | Category | Archive size |
+| --- | --- | ---: |
+| [Wikipedia: Knots](content/community.aftergrid.wikipedia-knots/1.0.0/) | Knowledge | 14.1 MB |
+| [Wikipedia: Climate Change](content/community.aftergrid.wikipedia-climate/1.0.0/) | Education | 12.1 MB |
+
+Both are English October 2026 Kiwix ZIM archives. The exact downloaded bytes, native indexing, removal/restoration and disconnected article reading were verified in disposable tests. General reference only; not certified rescue instruction or live weather forecasts. See [source and license review](docs/CONTENT_REVIEW.md) and [content catalog revision 2](content-catalog/index.json). The marketplace contains metadata only, not copies of the archives.
+
 ## Getting started
 
 ### For AfterGrid users
@@ -65,7 +74,7 @@ The marketplace is designed to be accessed through the AfterGrid portal. It is *
 2. On a compatible development build containing the marketplace integration, sign in as administrator and open **Market** in the portal.
 3. Refresh the catalog when internet access is available.
 4. Browse compatible packages, review the details and confirm installation.
-5. For themes, select your installed design in **Appearance**.
+5. For themes, select your installed design in **Appearance**. For content, start Kiwix first, confirm the download, then use the existing Library and Downloads screens.
 
 This is the intended user journey; not all steps have completed acceptance yet. Existing local theme imports and built-in themes remain available independently of marketplace publication. Downloaded resources require appropriate local storage and, where applicable, their native application.
 
@@ -92,9 +101,9 @@ flowchart LR
     E --> F["Local validation and install"]
 ```
 
-The catalog uses immutable package versions and SHA-256 checksums. AfterGrid resolves the curated repository to a specific commit and retrieves the corresponding catalog and package bytes from that commit over HTTPS. A failed refresh preserves the last successfully validated catalog.
+Both catalogs use immutable package versions and SHA-256 checksums. AfterGrid retrieves reviewed metadata and theme bytes from a specific Git commit over HTTPS. Exact Kiwix archives are checked against official metadata and the reviewed size and checksum. Map/routing presets require native estimates and verification; they do not promise immutable bytes. A failed refresh preserves the last successfully validated catalog.
 
-**Security boundary:** HTTPS and checksums do not independently authenticate a publisher against repository compromise. The initial scope is strictly bounded, declarative theme JSON — no arbitrary CSS, scripts, archives, external assets or executable modules. Community applications require a separate authenticated distribution and worker-security review before admission. No production signing keys, marketplace daemon or additional identity service are required for the initial data-only catalog.
+**Security boundary:** HTTPS and checksums do not independently authenticate a publisher against repository compromise. The initial scope is bounded declarative theme JSON and typed content metadata. Content is acquired from supported native providers, not arbitrary package-supplied URLs. No arbitrary CSS, scripts or executable modules are accepted. Community applications require a separate authenticated distribution and worker-security review before admission. No production signing keys, marketplace daemon or additional identity service are required for the initial data-only catalog.
 
 See the [catalog and publication guide](docs/CATALOG.md), [package contract](docs/CONTRACT.md) and [security policy](SECURITY.md) for technical details.
 
@@ -115,7 +124,7 @@ Follow the [master marketplace plan](https://github.com/ramseys1990/AfterGrid/bl
 
 ## Contributing
 
-The marketplace is intended to grow through community submissions. The initial theme contract is implemented; external package publication remains gated on maintainer review and repository protection verification.
+The marketplace is intended to grow through community submissions. The theme and typed content contracts are implemented; external package publication remains gated on maintainer review and repository protection verification.
 
 Proposals should be useful, compatible with AfterGrid, properly licensed and safe to distribute. Every version must be reviewed; passing automated tests alone does not authorize publication.
 
@@ -129,7 +138,9 @@ Never submit passwords, tokens, private household data, unlicensed content or ex
 ### Repository layout
 
 ```text
-catalog/       Static versioned index and reviewed distribution targets
+catalog/       Static theme index and reviewed distribution targets
+content-catalog/ Static typed content index
+content/       Reviewed content metadata, by ID and version
 themes/        Reviewed theme source packages, organized by ID and version
 schemas/       Versioned package manifest contracts
 templates/     Contributor starting templates
@@ -149,6 +160,7 @@ python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
 python tools/validate.py themes/community.aftergrid.expedition/1.0.0
 python tools/static_catalog.py check catalog
+python tools/check_content_catalog.py content-catalog
 ```
 
 The tools validate package metadata, exact bytes, theme compatibility with the pinned reference parser, and catalog integrity. Target-core validation and actual runtime acceptance remain separate requirements. For staging a new catalog revision, follow [docs/CATALOG.md](docs/CATALOG.md).
@@ -160,6 +172,8 @@ The tools validate package metadata, exact bytes, theme compatibility with the p
 | [AfterGrid](https://github.com/ramseys1990/AfterGrid) | Core project, installation and documentation |
 | [Marketplace plan](https://github.com/ramseys1990/AfterGrid/blob/main/docs/MARKETPLACE.md) | Milestones, acceptance criteria and progress |
 | [Package contract](docs/CONTRACT.md) | Supported theme metadata and payload format |
+| [Content contract](docs/CONTENT_CONTRACT.md) | Exact archives and regional presets |
+| [Content review](docs/CONTENT_REVIEW.md) | First source and licensing review |
 | [Catalog publication](docs/CATALOG.md) | Static catalog, source review and integrity rules |
 | [Contributing](CONTRIBUTING.md) | Submission and maintainer review process |
 | [Security](SECURITY.md) | Vulnerability reporting and distribution boundaries |
