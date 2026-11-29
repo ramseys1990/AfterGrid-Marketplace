@@ -23,7 +23,7 @@ jobs:
         run: .venv/bin/python -m unittest discover -s tests -v
       - name: Check static catalog and prior revision
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA:catalog/index.json" 2>/dev/null; then
             prior="$(mktemp)"
@@ -35,13 +35,15 @@ jobs:
           fi
       - name: Check content index and prior revision
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA:content-catalog/index.json" 2>/dev/null; then
             prior="$(mktemp)"
             git show "$BASE_SHA:content-catalog/index.json" > "$prior"
             .venv/bin/python tools/check_content_catalog.py content-catalog --previous "$prior"
             rm -f "$prior"
+          elif [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$GITHUB_EVENT_NAME" = push ]; then
+            .venv/bin/python tools/check_content_catalog.py content-catalog --initial
           else
             .venv/bin/python tools/check_content_catalog.py content-catalog
           fi
