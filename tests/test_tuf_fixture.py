@@ -15,6 +15,7 @@ from tuf.ngclient.fetcher import FetcherInterface
 
 from tools.catalog import build, canonical, validate_catalog
 from tools.validate import ROOT
+from tools.advisories import ADVISORY_TARGET, blocked, make_advisory, parse_document, validate_pair, validate_transition
 
 CATALOG = "catalog/index.json"
 
@@ -181,6 +182,73 @@ class TufFixtureChecks(unittest.TestCase):
         self.assertEqual(json.loads(self.get(client, CATALOG))["packages"], [])
         self.assertIsNone(client.get_targetinfo(self.target))
         self.assertEqual(second["history"], self.candidate["history"])
+
+    def revoked_pair(self):
+        catalog = build(self.root, [], 2, "2026-11-29T00:00:00Z", self.candidate)
+        row = {"id": self.review["id"], "version": self.review["version"],
+               "artifact_sha256": hashlib.sha256(self.theme).hexdigest(),
+               "reason": "Fixture security advisory"}
+        return catalog, make_advisory(catalog, [row])
+
+    def test_signed_revocation_pair(self):
+        initial = make_advisory(self.candidate, [])
+        self.repository.publish({**self.items, ADVISORY_TARGET: canonical(initial)})
+        client = self.client()
+        client.refresh()
+        self.assertIsNone(blocked(self.candidate, initial, self.review["id"], self.review["version"]))
+        catalog, advisory = self.revoked_pair()
+        self.repository.publish({CATALOG: canonical(catalog), ADVISORY_TARGET: canonical(advisory)}, revision=2)
+        client = self.client(bootstrap=False)
+        client.refresh()
+        fetched_catalog = json.loads(self.get(client, CATALOG))
+        fetched_advisory = parse_document(self.get(client, ADVISORY_TARGET))
+        self.assertEqual(validate_transition(self.candidate, initial, fetched_catalog, fetched_advisory),
+                         {(self.review["id"], self.review["version"])})
+        self.assertEqual(blocked(fetched_catalog, fetched_advisory, self.review["id"], self.review["version"]), "revoked")
+        self.assertIsNone(client.get_targetinfo(self.target))
+
+    def test_tampered_signed_advisory_refused(self):
+        advisory = make_advisory(self.candidate, [])
+        self.repository.publish({**self.items, ADVISORY_TARGET: canonical(advisory)})
+        for path in list(self.repository.files):
+            if path.startswith("targets/catalog/") and path.endswith(".advisories.json"):
+                self.repository.files[path] = b"x" + self.repository.files[path][1:]
+        client = self.client()
+        client.refresh()
+        with self.assertRaises(RepositoryError): self.get(client, ADVISORY_TARGET)
+
+    def test_mixed_signed_catalog_and_advisory_refused(self):
+        catalog, advisory = self.revoked_pair()
+        self.repository.publish({**self.items, ADVISORY_TARGET: canonical(advisory)})
+        client = self.client()
+        client.refresh()
+        with self.assertRaises(ValueError):
+            validate_pair(json.loads(self.get(client, CATALOG)), parse_document(self.get(client, ADVISORY_TARGET)))
+
+    def test_revoked_cannot_remain_listed(self):
+        _, advisory = self.revoked_pair()
+        with self.assertRaises(ValueError): make_advisory(self.candidate, advisory["revoked"])
+
+    def test_revocation_cannot_disappear(self):
+        catalog, advisory = self.revoked_pair()
+        next_catalog = build(self.root, [], 3, "2026-11-30T00:00:00Z", catalog)
+        with self.assertRaises(ValueError):
+            validate_transition(catalog, advisory, next_catalog, make_advisory(next_catalog, []))
+
+    def test_revoked_history_cannot_change(self):
+        catalog, advisory = self.revoked_pair()
+        next_catalog = build(self.root, [], 3, "2026-11-30T00:00:00Z", catalog)
+        next_catalog["history"][0]["manifest_sha256"] = "0" * 64
+        next_advisory = make_advisory(next_catalog, advisory["revoked"])
+        with self.assertRaises(ValueError): validate_transition(catalog, advisory, next_catalog, next_advisory)
+
+    def test_unknown_revocation_refused(self):
+        catalog, advisory = self.revoked_pair()
+        advisory["revoked"][0]["id"] = "community.other"
+        with self.assertRaises(ValueError): validate_pair(catalog, advisory)
+
+    def test_duplicate_advisory_json_refused(self):
+        with self.assertRaises(ValueError): parse_document(b'{"revision":1,"revision":2}')
 
 if __name__ == "__main__":
     unittest.main()
