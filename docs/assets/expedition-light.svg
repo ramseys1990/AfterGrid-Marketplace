@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="255" viewBox="0 0 460 255" role="img" aria-labelledby="title desc">
+<title id="title">Expedition light palette</title><desc id="desc">Illustration of the actual theme colors, not a portal screenshot.</desc>
+<rect x="1" y="1" width="458" height="253" rx="12" fill="#E9EDE5" stroke="#859985"/>
+<rect x="13" y="13" width="434" height="43" rx="8" fill="#DCE4D8"/>
+<g font-family="Arial, Helvetica, sans-serif"><g transform="translate(23 20) scale(.67)" color="#365E38"><path d="M20 2.5 36.5 12v16L20 37.5 3.5 28V12Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 29 20 9l12 20h-7l-5-9-5 9Z" fill="currentColor"/></g>
+<text x="58" y="40" font-size="18" font-weight="bold" fill="#203126">After<tspan fill="#365E38">Grid</tspan></text><text x="430" y="40" font-size="12" text-anchor="end" fill="#4C6250">LIGHT</text>
+<rect x="13" y="68" width="434" height="126" rx="10" fill="#FAFCF7" stroke="#859985"/>
+<text x="30" y="97" font-size="21" font-weight="bold" fill="#203126">Expedition</text><text x="30" y="119" font-size="13" fill="#4C6250">Your resources. Wherever life takes you.</text>
+<rect x="30" y="135" width="152" height="35" rx="8" fill="#365E38"/><text x="106" y="157" text-anchor="middle" font-size="13" font-weight="bold" fill="#FFFFFF">Open library</text>
+<rect x="195" y="135" width="235" height="35" rx="8" fill="#D1DFC8"/><text x="212" y="157" font-size="13" fill="#203126">Prepared for offline use</text>
+<rect x="13" y="208" width="56" height="32" rx="5" fill="#E9EDE5" stroke="#859985"/>
+<rect x="76" y="208" width="56" height="32" rx="5" fill="#FAFCF7" stroke="#859985"/>
+<rect x="139" y="208" width="56" height="32" rx="5" fill="#DCE4D8" stroke="#859985"/>
+<rect x="202" y="208" width="56" height="32" rx="5" fill="#D1DFC8" stroke="#859985"/>
+<rect x="265" y="208" width="56" height="32" rx="5" fill="#365E38" stroke="#859985"/>
+<rect x="328" y="208" width="56" height="32" rx="5" fill="#4C6250" stroke="#859985"/>
+<rect x="391" y="208" width="56" height="32" rx="5" fill="#203126" stroke="#859985"/>
+</g></svg>
