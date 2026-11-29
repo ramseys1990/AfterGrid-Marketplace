@@ -44,7 +44,9 @@ def check(repo,head,directory,previous=None):
     path=directory/"index.json"
     index=validate(read_bounded(path))
     if path.read_bytes()!=canonical(index):raise ValueError("Index must be canonical")
-    transition(previous,index,publisher=True)
+    # A standalone audit of an established index need not start at revision 1.
+    # Publication CI supplies the predecessor or explicitly requires revision 1.
+    if previous is not None:transition(previous,index,publisher=True)
     exact_commit(repo,head)
     for row in index["catalog"]["packages"]:
         m=validate_manifest(row["manifest"])
@@ -61,10 +63,13 @@ def main():
     parser.add_argument("directory",type=Path)
     parser.add_argument("--repo",type=Path,default=Path("."))
     parser.add_argument("--previous",type=Path)
+    parser.add_argument("--initial",action="store_true",help="Require revision 1 for a newly introduced catalog")
     args=parser.parse_args()
     try:
         head=git(args.repo,"rev-parse","HEAD").decode().strip()
-        check(args.repo,head,args.directory,read_bounded(args.previous) if args.previous else None)
+        if args.initial and args.previous:raise ValueError("Choose initial or predecessor validation")
+        index=check(args.repo,head,args.directory,read_bounded(args.previous) if args.previous else None)
+        if args.initial:transition(None,index,publisher=True)
     except (ValueError,OSError,UnicodeError,RecursionError) as exc:
         print("Content catalog refused:",str(exc)[:200],file=sys.stderr)
         return 1
