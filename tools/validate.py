@@ -7,6 +7,11 @@ import sys
 
 from jsonschema import Draft202012Validator
 
+if __package__:
+    from .reference_core_theme import parse as parse_core_theme
+else:
+    from reference_core_theme import parse as parse_core_theme
+
 ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 16384
 
@@ -63,7 +68,7 @@ def validate(directory):
             or any(payload.get(k) != manifest[k] for k in ("version", "license"))
             or any(payload["theme"].get(k) != manifest[k] for k in ("id", "name"))):
         raise ValueError("manifest/payload mismatch")
-    # Full palette/contrast and executable-field rejection is the authoritative core parser's job.
+    parse_core_theme(raw)
     return manifest
 
 def main():
@@ -75,7 +80,7 @@ def main():
     except (OSError, ValueError, UnicodeError, RecursionError) as exc:
         print("Source validation failed:", str(exc)[:200], file=sys.stderr)
         return 1
-    print("Source metadata and bytes verified (not publication or core acceptance):", manifest["id"])
+    print("Source metadata, bytes and pinned reference theme parser verified (not publication or runtime acceptance):", manifest["id"])
     return 0
 
 if __name__ == "__main__":
