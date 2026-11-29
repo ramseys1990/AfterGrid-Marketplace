@@ -6,9 +6,13 @@ import unittest
 from tools.catalog import canonical
 from tools.static_catalog import envelope, validate_index, verify_directory, stage
 from tools.validate import ROOT
-from test_release_inputs import ReleaseInputsChecks
+import test_release_inputs
 
-class StaticCatalogChecks(ReleaseInputsChecks):
+class StaticCatalogChecks(unittest.TestCase):
+    setUp = test_release_inputs.ReleaseInputsChecks.setUp
+    git = test_release_inputs.ReleaseInputsChecks.git
+    commit = test_release_inputs.ReleaseInputsChecks.commit
+
     def staged(self):
         output = self.repo / "staged"
         result = stage(self.repo, self.source, [self.review], 1,
