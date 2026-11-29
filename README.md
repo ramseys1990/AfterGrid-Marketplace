@@ -27,7 +27,7 @@ The AfterGrid Marketplace is the curated community repository for extending [Aft
 
 Our goal is to make useful additions easy to discover, review and install without requiring users to manage Docker commands, separate accounts or another server. Prepare online; keep using your installed resources locally when the internet is unavailable.
 
-> **Development preview:** The theme and content catalogs are live with Expedition and two reviewed Wikipedia archives. Native theme installation, content acquisition and disconnected restore/reading have passed disposable acceptance tests on the development core. Live WAN/LAN and full release acceptance remain in progress. The marketplace is optional and does not block AfterGrid's core operation.
+> **Development preview:** The theme and content catalogs are live with Expedition, two reviewed Wikipedia archives and a Liechtenstein offline map preset. Native theme installation, content acquisition, and actual published ZIM/map snapshot and disconnected restore using native Kopia have passed disposable acceptance tests on the development core. Live WAN/LAN and full release acceptance remain in progress. The marketplace is optional and does not block AfterGrid's core operation.
 
 ## Discover the catalog
 
@@ -35,7 +35,7 @@ Our goal is to make useful additions easy to discover, review and install withou
 | --- | --- | --- |
 | **Themes** | Community-created light and dark palettes for the AfterGrid portal | Development preview; Expedition listed |
 | **Knowledge & education** | Curated offline reference libraries, guides and lessons | Development preview; two verified ZIM listings |
-| **Maps** | Regional offline map and routing packs | Native handoff implemented; regional acceptance in progress |
+| **Maps** | Regional offline map and routing packs | Development preview; first map preset published; live routing acquisition unverified |
 | **Applications** | Reviewed optional applications using supported native deployment paths | Planned; separate security review required |
 | **Collections** | Curated groups of compatible resources for specific preparedness needs | Planned |
 
@@ -62,7 +62,9 @@ Expedition is listed in [catalog revision 2](catalog/index.json). The source, ex
 | [Wikipedia: Knots](content/community.aftergrid.wikipedia-knots/1.0.0/) | Knowledge | 14.1 MB |
 | [Wikipedia: Climate Change](content/community.aftergrid.wikipedia-climate/1.0.0/) | Education | 12.1 MB |
 
-Both are English October 2026 Kiwix ZIM archives. The exact downloaded bytes, native indexing, removal/restoration and disconnected article reading were verified in disposable tests. General reference only; not certified rescue instruction or live weather forecasts. See [source and license review](docs/CONTENT_REVIEW.md) and [content catalog revision 2](content-catalog/index.json). The marketplace contains metadata only, not copies of the archives.
+Both are English October 2026 Kiwix ZIM archives. The exact downloaded bytes, native indexing, removal/restoration and disconnected article reading were verified in disposable tests. General reference only; not certified rescue instruction or live weather forecasts. See [source and license review](docs/CONTENT_REVIEW.md) and [content catalog revision 3](content-catalog/index.json). The marketplace contains metadata only, not copies of the archives.
+
+**[Liechtenstein — Offline Map](content/community.aftergrid.liechtenstein-map/1.0.0/)** uses the November 28, 2026 Protomaps build and a native regional estimate. The observed 4.44 MB test archive is not a promised download size. Map acquisition, local verification and disconnected re-verification passed. [Native Kopia acceptance](https://github.com/ramseys1990/AfterGrid/actions/runs/46284369226) recovered both published ZIMs and the map from exact read-only snapshots with the source repository unchanged. This is package-level recovery, not a full replacement appliance or physical LAN test. Live Geofabrik routing acquisition remains unverified due to runner connectivity; no routing preset is published.
 
 ## Getting started
 
