@@ -126,7 +126,7 @@ class TufFixtureChecks(unittest.TestCase):
     def test_changed_catalog_target_refused(self):
         for path in list(self.repository.files):
             if path.startswith("targets/catalog/"):
-                self.repository.files[path] += b" "
+                self.repository.files[path] = b"x" + self.repository.files[path][1:]
         client = self.client()
         client.refresh()
         with self.assertRaises(RepositoryError): self.get(client, CATALOG)
@@ -149,7 +149,8 @@ class TufFixtureChecks(unittest.TestCase):
         with self.assertRaises(RepositoryError): self.client().refresh()
 
     def test_snapshot_bytes_changed_refused(self):
-        self.repository.files["metadata/1.snapshot.json"] += b" "
+        raw = self.repository.files["metadata/1.snapshot.json"]
+        self.repository.files["metadata/1.snapshot.json"] = b"x" + raw[1:]
         with self.assertRaises(RepositoryError): self.client().refresh()
 
     def test_trusted_root_rotation(self):
