@@ -20,6 +20,24 @@ class SourceChecks(unittest.TestCase):
     def write(self):
         (self.path / "manifest.json").write_text(json.dumps(self.manifest))
 
+    def write_payload(self, payload):
+        raw = json.dumps(payload).encode("utf-8")
+        (self.path / "theme.json").write_bytes(raw)
+        self.manifest["artifact"].update(size_bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
+        self.write()
+
+    def test_core_rejects_executable_field(self):
+        payload = json.loads(self.raw)
+        payload["theme"]["script"] = "not allowed"
+        self.write_payload(payload)
+        with self.assertRaises(ValueError): validate(self.path)
+
+    def test_core_rejects_low_contrast(self):
+        payload = json.loads(self.raw)
+        payload["theme"]["light"]["text"] = payload["theme"]["light"]["bg"]
+        self.write_payload(payload)
+        with self.assertRaises(ValueError): validate(self.path)
+
     def test_valid_source(self):
         self.assertEqual(validate(self.path)["id"], self.manifest["id"])
 
