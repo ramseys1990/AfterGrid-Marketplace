@@ -27,13 +27,13 @@ The AfterGrid Marketplace is the curated community repository for extending [Aft
 
 Our goal is to make useful additions easy to discover, review and install without requiring users to manage Docker commands, separate accounts or another server. Prepare online; keep using your installed resources locally when the internet is unavailable.
 
-> **Development preview:** The initial catalog is live as an empty foundation. Theme discovery, local caching and native installation are being integrated into AfterGrid; storefront installation controls and end-to-end acceptance are still in progress. Expedition is a reviewed source package, not yet a downloadable listing. The marketplace is optional and does not block AfterGrid's core operation.
+> **Development preview:** Catalog revision 2 is live with Expedition, our first reviewed theme. Theme discovery, local caching and native installation are merged into AfterGrid's development source; automated exact-package installation and restore tests passed. Live WAN/LAN and full release acceptance remain in progress. The marketplace is optional and does not block AfterGrid's core operation.
 
 ## Discover the catalog
 
 | Category | What to expect | Development status |
 | --- | --- | --- |
-| **Themes** | Community-created light and dark palettes for the AfterGrid portal | Initial foundation; first release candidate |
+| **Themes** | Community-created light and dark palettes for the AfterGrid portal | Development preview; Expedition listed |
 | **Knowledge & education** | Curated offline reference libraries, guides and lessons | Planned |
 | **Maps** | Regional offline map and routing packs | Planned |
 | **Applications** | Reviewed optional applications using supported native deployment paths | Planned; separate security review required |
@@ -51,9 +51,9 @@ Forest-inspired greens, understated surfaces and high-contrast typography. Exped
 
 **Version:** 1.0.0 · **License:** MIT · **Publisher:** AfterGrid
 
-[View theme source](themes/community.aftergrid.expedition/1.0.0/) · [View staged catalog release](https://github.com/ramseys1990/AfterGrid-Marketplace/pull/7)
+[View theme source](themes/community.aftergrid.expedition/1.0.0/) · [View catalog release](https://github.com/ramseys1990/AfterGrid-Marketplace/pull/7)
 
-The source has passed marketplace validation. Publication is held pending target-core installation acceptance.
+Expedition is listed in [catalog revision 2](catalog/index.json). The source, exact artifact integrity, and fixture-transport core installation tests passed. Actual connected and disconnected appliance acceptance remains in progress.
 
 ## Getting started
 
@@ -62,7 +62,7 @@ The source has passed marketplace validation. Publication is held pending target
 The marketplace is designed to be accessed through the AfterGrid portal. It is **not a standalone application**, and there is no separate marketplace installation command.
 
 1. Install AfterGrid using the [official quick-start guide](https://github.com/ramseys1990/AfterGrid#quick-start).
-2. Once the marketplace integration is accepted and available in your core version, sign in as administrator and open **Market** in the portal.
+2. On a compatible development build containing the marketplace integration, sign in as administrator and open **Market** in the portal.
 3. Refresh the catalog when internet access is available.
 4. Browse compatible packages, review the details and confirm installation.
 5. For themes, select your installed design in **Appearance**.
