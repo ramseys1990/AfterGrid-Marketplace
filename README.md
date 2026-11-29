@@ -4,7 +4,7 @@ Life beyond the grid.
 
 Curated, offline-first modules, content, maps, themes and collections for [AfterGrid](https://github.com/ramseys1990/AfterGrid).
 
-Status: foundation development; no signed catalog or installable marketplace packages are published yet. See the [marketplace roadmap](https://github.com/ramseys1990/AfterGrid/blob/main/docs/MARKETPLACE.md).
+Status: foundation development; static catalog foundation; no installable marketplace packages are listed yet. See the [marketplace roadmap](https://github.com/ramseys1990/AfterGrid/blob/main/docs/MARKETPLACE.md).
 
 ## Repository layout
 
@@ -13,7 +13,7 @@ Status: foundation development; no signed catalog or installable marketplace pac
 - `tests/fixtures/`: non-published test payloads.
 - `docs/`: review and trust model.
 - `tools/`: offline checks (no download or execution).
-- `themes/<id>/<version>/`: reserved for reviewed theme submissions, not a live catalog.
+- `themes/<id>/<version>/`: reserved for reviewed theme submissions, reviewed source packages.
 
 Modules, content, maps and collections will gain typed contracts in later milestones. No arbitrary code, Compose or package archives are admitted in M1.
 
@@ -23,4 +23,4 @@ With Python 3.11+ and a development environment: `python -m pip install -r requi
 
 ## Catalog candidates (M1.2)
 
-The offline candidate builder in `tools/catalog.py` consumes an explicit review list and checked theme submissions. It produces deterministic **unsigned** candidate metadata and preserves version history across delisting. See [catalog design](docs/CATALOG.md). Candidates are not approved distribution metadata; there is no public catalog or signing infrastructure yet.
+The offline candidate builder in `tools/catalog.py` consumes an explicit review list and checked theme submissions. It produces deterministic **unsigned** candidate metadata and preserves version history across delisting. See [catalog design](docs/CATALOG.md). Candidates are not approved distribution metadata. The initial static catalog is `catalog/index.json`; it contains no listings. Maintainer-reviewed pull requests are the publication path, with HTTPS, SHA-256 and strict local validation. TUF signing infrastructure is deferred until executable community modules require a separate security decision. See [static catalog publication](docs/CATALOG.md).

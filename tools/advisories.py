@@ -1,6 +1,6 @@
 """Validate a bounded cumulative revocation document paired with a catalog.
 
-Call only on authenticated targets from the same verified TUF metadata state.
+Call only on a validated static index from the curated origin, or authenticated TUF targets.
 This module does not authenticate input, perform network access or remove data.
 """
 import json
@@ -83,7 +83,7 @@ def blocked(catalog, advisory, package_id, package_version):
     """Install/update admission only: a revoked version is never offered.
 
     Unlisted versions are also not eligible for new installation. Installed
-    resources remain untouched; core must separately verify fresh TUF metadata.
+    resources remain untouched; core must separately obtain fresh catalog state from its configured trust boundary.
     """
     revoked = validate_pair(catalog, advisory)
     k = package_id, package_version
