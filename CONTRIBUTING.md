@@ -6,4 +6,4 @@ Metadata and repository tooling contributions use MIT; payloads retain their dec
 
 Review checklist: validate schema and artifact hash, inspect source and license, verify ID ownership/version uniqueness, run pinned reference parser and contrast checks, verify target-core compatibility, render both modes, confirm no external requests and safe fallback, review update/removal/recovery behavior. A passing automated check does not publish or approve a package. Every new version requires human review. Maintainers record reviewer, immutable source commit and evidence. Reject incompatible or unsafe packages; defer support for any non-theme type.
 
-Publication is disabled during M1.1. Later, only trusted maintainers can sign immutable catalog revisions after review; untrusted PR workflows have no release credentials. See SECURITY.md.
+Maintainers publish static catalog revisions through reviewed GitHub pull requests. Untrusted PR workflows have read-only permissions and no publication credentials. Data-only listings require no signing keys; executable community modules remain excluded. See SECURITY.md.
