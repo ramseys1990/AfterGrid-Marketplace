@@ -19,4 +19,4 @@ Modules, content, maps and collections will gain typed contracts in later milest
 
 ## Local validation
 
-With Python 3.11+ and a development environment: `python -m pip install -r requirements-dev.txt`, then `python -m unittest discover -s tests -v`. Validate a proposed theme directory with `python tools/validate.py path/to/version`. Checks validate source metadata and exact local bytes, not publisher trust, full core theme safety or package readiness. The existing AfterGrid theme importer remains authoritative. See [CONTRIBUTING](CONTRIBUTING.md) and [security policy](SECURITY.md).
+With Python 3.11+ and a development environment: `python -m pip install -r requirements-dev.txt`, then `python -m unittest discover -s tests -v`. Validate a proposed theme directory with `python tools/validate.py path/to/version`. Checks validate source metadata and exact local bytes and invoke a pinned reference copy of the core theme parser. They do not establish publisher trust, target-core runtime acceptance or package readiness. The existing AfterGrid theme importer remains authoritative. See [CONTRIBUTING](CONTRIBUTING.md) and [security policy](SECURITY.md).
