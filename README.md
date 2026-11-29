@@ -35,7 +35,7 @@ Our goal is to make useful additions easy to discover, review and install withou
 | --- | --- | --- |
 | **Themes** | Community-created light and dark palettes for the AfterGrid portal | Development preview; Expedition listed |
 | **Knowledge & education** | Curated offline reference libraries, guides and lessons | Development preview; two verified ZIM listings |
-| **Maps** | Regional offline map and routing packs | Development preview; first map preset published; live routing acquisition unverified |
+| **Maps** | Regional offline map and routing packs | Development preview; first map preset published; native routing verified |
 | **Applications** | Reviewed optional applications using supported native deployment paths | Planned; separate security review required |
 | **Collections** | Curated groups of compatible resources for specific preparedness needs | Planned |
 
@@ -64,7 +64,7 @@ Expedition is listed in [catalog revision 2](catalog/index.json). The source, ex
 
 Both are English October 2026 Kiwix ZIM archives. The exact downloaded bytes, native indexing, removal/restoration and disconnected article reading were verified in disposable tests. General reference only; not certified rescue instruction or live weather forecasts. See [source and license review](docs/CONTENT_REVIEW.md) and [content catalog revision 3](content-catalog/index.json). The marketplace contains metadata only, not copies of the archives.
 
-**[Liechtenstein — Offline Map](content/community.aftergrid.liechtenstein-map/1.0.0/)** uses the November 28, 2026 Protomaps build and a native regional estimate. The observed 4.44 MB test archive is not a promised download size. Map acquisition, local verification and disconnected re-verification passed. [Native Kopia acceptance](https://github.com/ramseys1990/AfterGrid/actions/runs/46284369226) recovered both published ZIMs and the map from exact read-only snapshots with the source repository unchanged. This is package-level recovery, not a full replacement appliance or physical LAN test. Live Geofabrik routing acquisition remains unverified due to runner connectivity; no routing preset is published.
+**[Liechtenstein — Offline Map](content/community.aftergrid.liechtenstein-map/1.0.0/)** uses the November 28, 2026 Protomaps build and a native regional estimate. The observed 4.44 MB test archive is not a promised download size. Map acquisition, local verification and disconnected re-verification passed. [Native Kopia acceptance](https://github.com/ramseys1990/AfterGrid/actions/runs/46284369226) recovered both published ZIMs and the map from exact read-only snapshots with the source repository unchanged. This is package-level recovery, not a full replacement appliance or physical LAN test. Actual Geofabrik acquisition, checksum verification, native graph build and offline driving, walking and cycling passed in [routing acceptance run 46294077511](https://github.com/ramseys1990/AfterGrid/actions/runs/46294077511). Provider connectivity remains intermittent. Native Resources supports routing acquisition; a curated routing marketplace listing has not been published. M2 development acceptance is complete; physical appliance and release gates remain separate.
 
 ## Getting started
 
