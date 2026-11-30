@@ -1,0 +1,60 @@
+name: Refresh validated geographic snapshot
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '21 8 * * 1'
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ramseys1990/AfterGrid
+          ref: 8d776784e854e94b70bcd059f3f313b99b6581ce
+          path: .reviewed-core
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch and validate official discovery index
+        run: PYTHONPATH="$PWD/.reviewed-core" python tools/refresh_geography.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: validated-geographic-snapshot
+          path: |
+            geography/index.json
+            geography/snapshot.json
+          if-no-files-found: error
+  propose:
+    if: github.ref == 'refs/heads/main'
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: validated-geographic-snapshot
+          path: geography
+      - name: Propose changed data through a reviewed pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -- geography/index.json geography/snapshot.json
+          if git diff --cached --quiet; then exit 0; fi
+          branch="geography/snapshot-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -m "Refresh validated public geographic snapshot"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" --title "Refresh geographic discovery snapshot" --body "Validated against pinned AfterGrid Core parser. Data only; review provenance, SHA-256, retrieval date and bounds before merge. No routing dataset is mirrored."
