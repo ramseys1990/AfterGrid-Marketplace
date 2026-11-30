@@ -1,6 +1,11 @@
 name: Refresh validated geographic snapshot
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - tools/refresh_geography.py
+      - .github/workflows/geographic-snapshot.yml
+      - geography/**
   schedule:
     - cron: '21 8 * * 1'
 permissions:
