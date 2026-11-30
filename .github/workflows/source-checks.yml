@@ -47,3 +47,17 @@ jobs:
           else
             .venv/bin/python tools/check_content_catalog.py content-catalog
           fi
+      - name: Check collection index and prior revision
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA:collection-catalog/index.json" 2>/dev/null; then
+            prior="$(mktemp)"
+            git show "$BASE_SHA:collection-catalog/index.json" > "$prior"
+            .venv/bin/python tools/check_collection_catalog.py --previous "$prior"
+            rm -f "$prior"
+          elif [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$GITHUB_EVENT_NAME" = push ]; then
+            .venv/bin/python tools/check_collection_catalog.py --initial
+          else
+            .venv/bin/python tools/check_collection_catalog.py
+          fi
