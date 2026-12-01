@@ -35,3 +35,10 @@ class ContributorKit(unittest.TestCase):
                 with self.assertRaises(ValueError):kit.check(kind,path,ROOT)
                 target.write_bytes(raw+b" ")
                 with self.assertRaises(ValueError):kit.check(kind,path,ROOT)
+
+    def test_harbor_source_matches_contributor_kit(self):
+        source=ROOT/"themes/community.aftergrid.harbor/1.0.0"
+        manifest=kit.theme_manifest(source/"theme.json","https://github.com/ramseys1990/AfterGrid-Marketplace","0.8.26","1.2.0")
+        self.assertEqual(kit.check("theme",source,ROOT),manifest)
+        self.assertEqual((source/"manifest.json").read_bytes(),c.canonical(manifest))
+        self.assertEqual(manifest["artifact"]["sha256"],"33902895e495d051fca82e6722cb5123e35932eb997c4adcce74dcb297ccbcd5")
