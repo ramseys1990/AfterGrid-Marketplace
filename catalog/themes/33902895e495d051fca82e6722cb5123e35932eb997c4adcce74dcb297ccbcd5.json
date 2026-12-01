@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "theme_api": 1,
+  "version": "1.0.0",
+  "author": "AfterGrid",
+  "license": "MIT",
+  "theme": {
+    "id": "community.aftergrid.harbor",
+    "name": "Harbor",
+    "description": "Calm maritime teal palettes with clear, high-contrast surfaces.",
+    "radius": 10,
+    "light": {
+      "bg": "#EEF5F6",
+      "panel": "#FFFFFF",
+      "sidebar": "#DDEDEF",
+      "text": "#183438",
+      "muted": "#3E5D61",
+      "accent": "#17636B",
+      "onAccent": "#FFFFFF",
+      "border": "#78969B",
+      "hero": "#D5E9EB"
+    },
+    "dark": {
+      "bg": "#101C21",
+      "panel": "#1C2E35",
+      "sidebar": "#14262D",
+      "text": "#E5F2F3",
+      "muted": "#A9C2C5",
+      "accent": "#8FDAD5",
+      "onAccent": "#123237",
+      "border": "#536F75",
+      "hero": "#25444A"
+    }
+  }
+}

@@ -27,7 +27,7 @@ The AfterGrid Marketplace is the curated community repository for extending [Aft
 
 Our goal is to make useful additions easy to discover, review and install without requiring users to manage Docker commands, separate accounts or another server. Prepare online; keep using your installed resources locally when the internet is unavailable.
 
-> **Development preview:** The theme and content catalogs are live with Expedition, two reviewed Wikipedia archives and a Liechtenstein offline map preset. Native theme installation, content acquisition, and actual published ZIM/map snapshot and disconnected restore using native Kopia have passed disposable acceptance tests on the development core. Live WAN/LAN and full release acceptance remain in progress. The marketplace is optional and does not block AfterGrid's core operation.
+> **Development preview:** The theme, content and collection catalogs are live with Expedition and Harbor, two reviewed Wikipedia archives, a Liechtenstein offline map preset and the Offline Reference Starter collection. Native theme installation, content acquisition, and actual published ZIM/map snapshot and disconnected restore using native Kopia have passed disposable acceptance tests on the development core. Live WAN/LAN and full release acceptance remain in progress. The marketplace is optional and does not block AfterGrid's core operation.
 
 ## Discover the catalog
 
@@ -37,7 +37,7 @@ Our goal is to make useful additions easy to discover, review and install withou
 | **Knowledge & education** | Curated offline reference libraries, guides and lessons | Development preview; two verified ZIM listings |
 | **Maps** | Regional offline map and routing packs | Development preview; first map preset published; native routing verified |
 | **Applications** | Reviewed optional applications using supported native deployment paths | Planned; separate security review required |
-| **Collections** | Curated groups of compatible resources for specific preparedness needs | Planned |
+| **Collections** | Curated groups of compatible resources for specific preparedness needs | Offline Reference Starter; disposable native acceptance passed |
 
 ### First theme: Expedition
 
@@ -55,6 +55,10 @@ Forest-inspired greens, understated surfaces and high-contrast typography. Exped
 
 Expedition is listed in [catalog revision 2](catalog/index.json). The source, exact artifact integrity, and fixture-transport core installation tests passed. Actual connected and disconnected appliance acceptance remains in progress.
 
+### Harbor
+
+A maritime teal theme with light and dark palettes, created in the existing Theme Studio format. Minimum text contrast is 5.50:1 light and 5.59:1 dark. The actual core browser export, exact 806-byte artifact, local install and contributor source checks passed. [Source](themes/community.aftergrid.harbor/1.0.0/) · [Theme catalog revision 3](catalog/index.json) · MIT license.
+
 ### First content packs
 
 | Pack | Category | Archive size |
@@ -65,6 +69,10 @@ Expedition is listed in [catalog revision 2](catalog/index.json). The source, ex
 Both are English October 2026 Kiwix ZIM archives. The exact downloaded bytes, native indexing, removal/restoration and disconnected article reading were verified in disposable tests. General reference only; not certified rescue instruction or live weather forecasts. See [source and license review](docs/CONTENT_REVIEW.md) and [content catalog revision 3](content-catalog/index.json). The marketplace contains metadata only, not copies of the archives.
 
 **[Liechtenstein — Offline Map](content/community.aftergrid.liechtenstein-map/1.0.0/)** uses the November 28, 2026 Protomaps build and a native regional estimate. The observed 4.44 MB test archive is not a promised download size. Map acquisition, local verification and disconnected re-verification passed. [Native Kopia acceptance](https://github.com/ramseys1990/AfterGrid/actions/runs/46284369226) recovered both published ZIMs and the map from exact read-only snapshots with the source repository unchanged. This is package-level recovery, not a full replacement appliance or physical LAN test. Actual Geofabrik acquisition, checksum verification, native graph build and offline driving, walking and cycling passed in [routing acceptance run 46294077511](https://github.com/ramseys1990/AfterGrid/actions/runs/46294077511). Provider connectivity remains intermittent. Native Resources supports routing acquisition; a curated routing marketplace listing has not been published. M2 development acceptance is complete; physical appliance and release gates remain separate.
+
+### First collection: Offline Reference Starter
+
+[Offline Reference Starter](collections/community.aftergrid.offline-reference-starter/1.0.0/) groups the two Wikipedia archives with optional Expedition. Shared Kiwix installation, partial failure and retry, and disconnected reading passed disposable native acceptance. [Collection catalog](collection-catalog/index.json).
 
 ## Getting started
 
@@ -142,6 +150,8 @@ Never submit passwords, tokens, private household data, unlicensed content or ex
 ```text
 catalog/       Static theme index and reviewed distribution targets
 content-catalog/ Static typed content index
+collection-catalog/ Static exact-reference collection index
+collections/   Reviewed collection manifests
 content/       Reviewed content metadata, by ID and version
 themes/        Reviewed theme source packages, organized by ID and version
 schemas/       Versioned package manifest contracts
@@ -163,6 +173,7 @@ python -m unittest discover -s tests -v
 python tools/validate.py themes/community.aftergrid.expedition/1.0.0
 python tools/static_catalog.py check catalog
 python tools/check_content_catalog.py content-catalog
+python tools/check_collection_catalog.py
 ```
 
 The tools validate package metadata, exact bytes, theme compatibility with the pinned reference parser, and catalog integrity. Target-core validation and actual runtime acceptance remain separate requirements. For staging a new catalog revision, follow [docs/CATALOG.md](docs/CATALOG.md).
