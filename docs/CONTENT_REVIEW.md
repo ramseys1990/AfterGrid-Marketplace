@@ -22,3 +22,17 @@ Before publication: exact canonical metadata must pass source checks and source-
 Reviewed Protomaps build 20261128, requested extent [9.45, 47.04, 9.63, 47.28], zoom 12. The existing native download manager generated an actual 4,442,159-byte PMTiles archive; native structural verification, matching declared header extent, disconnected verification and copied-import re-verification passed in the map steps of [core run 46275720450](https://github.com/ramseys1990/AfterGrid/actions/runs/46275720450). The overall workflow failed later at Geofabrik routing connectivity; this is not a routing acceptance result. Size is a test observation, not a fixed package size or checksum promise. Extent is not a promise of every tile being present.
 
 See [Protomaps downloads and licensing](https://docs.protomaps.com/basemaps/downloads), [OpenStreetMap attribution and copyright](https://www.openstreetmap.org/copyright) and [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Preserve attribution in the native map viewer; do not mirror the source planet file or generated archive. Staged preset metadata only, not a published listing. Separate native estimate/confirmation remains mandatory. Routing is not bundled or activated.
+
+## Science and mathematics candidates — December 9
+
+Three compact English Wikipedia mini archives are ready for source review, not yet listed. Directory dates below are the upstream listing dates, not article revision dates. [Official directory](https://lb.download.kiwix.org/zim/wikipedia/).
+
+| Archive | Directory date (UTC) | Bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| Mathematics (2026-06) | 2026-06-17 | 58,395,788 | `d77564b03e42f94541b0d11f6c85d32a4b265980bb3a9d371ed4ac290426d48d` |
+| Chemistry (2026-10) | 2026-10-15 | 23,322,446 | `560be082e8bb14cf3736489e680aa83b8f918b0ad00cc2a2adfe811844109259` |
+| Physics (2026-10) | 2026-10-15 | 53,103,685 | `b7c409786d17cbaee9fb8d8baa9d7f9210747240d482cd98ba4b518796ff710c` |
+
+[Official metadata check](https://github.com/ramseys1990/AfterGrid/actions/runs/48293052845) and [native Kiwix acceptance](https://github.com/ramseys1990/AfterGrid/actions/runs/48293052843/job/148265229245) passed on `e46341a`: actual archive acquisition, SHA-256, native library indexing, isolated no-network HTML reading and removal/restoration with other archives unchanged. This is native metadata/library restoration, not a complete Kopia recovery or published Marketplace install.
+
+The same Wikimedia text and individual-media terms described above apply. Retain native attribution; list metadata only and acquire from Kiwix. These are community-edited educational references, not a full school curriculum, lab safety guidance or professional instruction. No individual article review is claimed. Use the existing content API 1 and compatibility range; validate source and exact-reference collection before publishing.
