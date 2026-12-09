@@ -23,8 +23,8 @@ class ContributorKit(unittest.TestCase):
             with self.assertRaises(ValueError):
                 kit.theme_manifest(path/"theme.json","https://example.invalid/theme","0.8.26","1.2.0")
     def test_content_and_collection_exact_exports(self):
-        for kind,source in (("content","content/community.aftergrid.wikipedia-knots/1.0.1"),
-                            ("collection","collections/community.aftergrid.offline-reference-starter/1.0.1")):
+        for kind,source in (("content","content/community.aftergrid.wikipedia-knots/1.0.2"),
+                            ("collection","collections/community.aftergrid.offline-reference-starter/1.0.2")):
             raw=(ROOT/source/"manifest.json").read_bytes()
             with tempfile.TemporaryDirectory() as directory:
                 path=Path(directory);target=path/"manifest.json";target.write_bytes(raw)
