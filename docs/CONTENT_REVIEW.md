@@ -36,3 +36,20 @@ Three compact English Wikipedia mini archives are ready for source review, not y
 [Official metadata check](https://github.com/ramseys1990/AfterGrid/actions/runs/48293052845) and [native Kiwix acceptance](https://github.com/ramseys1990/AfterGrid/actions/runs/48293052843/job/148265229245) passed on `e46341a`: actual archive acquisition, SHA-256, native library indexing, isolated no-network HTML reading and removal/restoration with other archives unchanged. This is native metadata/library restoration, not a complete Kopia recovery or published Marketplace install.
 
 The same Wikimedia text and individual-media terms described above apply. Retain native attribution; list metadata only and acquire from Kiwix. These are community-edited educational references, not a full school curriculum, lab safety guidance or professional instruction. No individual article review is claimed. Use the existing content API 1 and compatibility range; validate source and exact-reference collection before publishing.
+
+## Preparedness reference candidates — December 9
+
+[Official archive metadata](https://github.com/ramseys1990/AfterGrid/actions/runs/48320098922) and [native acceptance](https://github.com/ramseys1990/AfterGrid/actions/runs/48321763019) passed for the following six source candidates. Real indexed HTML was served without external network. Ready.gov also passed native acceptance but is not included in this source submission; keep its embedded-material review open. iFixit remains metadata-only pending license review and larger-file acceptance.
+
+| Reference | Exact bytes | SHA-256 |
+| --- | ---: | --- |
+| Outdoor Skills Q&A | 141820374 | `73752057bd2253af6cf80c69caf0def158bcf378188f0fbc7ab8ed07bbbe9bc5` |
+| Gardening & Landscaping Q&A | 933097375 | `8079b77ba40d830c31cdfa0e3f43a100e9d9488d856b10ffb3aca4e829594e6e` |
+| Motor Vehicle Mechanics Q&A | 341672133 | `3b8790dcde480f466d0d55fae23941cdb1f06ff464a77168f27110f98d8eb923` |
+| Sustainable Living Q&A | 27687333 | `1516f252827b1409b7b55c1a44671e7e59b857bf2bb3732f3af62c996e40412f` |
+| Amateur Radio Q&A | 77108284 | `cb8a0cd7ae0078279ace1cd2a05e60505aa2494c29e82dac1942bf4cd54fcf9c` |
+| WikiMed Medical Encyclopedia | 174350854 | `c66f27274775870cec7e0c230c7e7626d367633b1f26c4a74499c249ddac0822` |
+
+Stack Exchange [licenses](https://stackoverflow.com/help/licensing) vary by contribution date; preserve the archive's source links, author credits, and media terms. The [public terms](https://stackoverflow.com/legal/terms-of-service/public) distinguish user contributions from other site material. AfterGrid distributes only declarative metadata; the appliance fetches the unchanged archive from Kiwix. Do not relicense the archives, mirror bytes, or claim all embedded material has the same rights. WikiMed uses the Wikipedia attribution and individual media terms described above. Treat medical material as general reference, not a clinical protocol or an authoritative first-aid manual. The individual topic limitations are in the manifests. Source dates are directory listing dates, not dates of all articles.
+
+Use existing representative recovery evidence rather than repeat backup and restore for each standard archive. These candidates have not been individually tested through Kopia. Exact collection membership and target-core catalog review precede publication; do not advertise a comprehensive emergency manual.
