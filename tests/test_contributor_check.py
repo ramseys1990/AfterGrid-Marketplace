@@ -23,9 +23,17 @@ class ContributorKit(unittest.TestCase):
             with self.assertRaises(ValueError):
                 kit.theme_manifest(path/"theme.json","https://example.invalid/theme","0.8.26","1.2.0")
     def test_content_and_collection_exact_exports(self):
-        for kind,source in (("content","content/community.aftergrid.wikipedia-knots/1.0.2"),
-                            ("collection","collections/community.aftergrid.offline-reference-starter/1.0.2")):
-            raw=(ROOT/source/"manifest.json").read_bytes()
+        # A collection export must reference current listings, not retired
+        # revisions. Read the current catalog while still checking exact bytes.
+        for kind,folder,index,ident in (
+            ("content","content","content-catalog","community.aftergrid.wikipedia-knots"),
+            ("collection","collections","collection-catalog","community.aftergrid.offline-reference-starter"),
+        ):
+            rows=json.loads((ROOT/index/"index.json").read_bytes())["catalog"]["packages"]
+            row=next(e for e in rows if e["manifest"]["id"]==ident)
+            source=ROOT/folder/ident/row["manifest"]["version"]/"manifest.json"
+            raw=source.read_bytes()
+            self.assertEqual(c.digest(raw),row["manifest_sha256"])
             with tempfile.TemporaryDirectory() as directory:
                 path=Path(directory);target=path/"manifest.json";target.write_bytes(raw)
                 manifest=kit.check(kind,path,ROOT)
