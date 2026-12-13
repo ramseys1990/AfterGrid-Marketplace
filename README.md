@@ -27,52 +27,53 @@ The AfterGrid Marketplace is the curated community repository for extending [Aft
 
 Our goal is to make useful additions easy to discover, review and install without requiring users to manage Docker commands, separate accounts or another server. Prepare online; keep using your installed resources locally when the internet is unavailable.
 
-> **Development preview:** The theme, content and collection catalogs are live with Expedition and Harbor, two reviewed Wikipedia archives, a Liechtenstein offline map preset and the Offline Reference Starter collection. Native theme installation, content acquisition, and actual published ZIM/map snapshot and disconnected restore using native Kopia have passed disposable acceptance tests on the development core. Live WAN/LAN and full release acceptance remain in progress. The marketplace is optional and does not block AfterGrid's core operation.
+The Marketplace currently lists two themes, 17 offline reference archives, one regional map preset and ten collections. The published catalog revisions support AfterGrid v2.0.0 as well as compatible earlier builds. Physical disconnected transfer and community application acceptance remain separate from hosted testing.
 
 ## Discover the catalog
 
-| Category | What to expect | Development status |
-| --- | --- | --- |
-| **Themes** | Community-created light and dark palettes for the AfterGrid portal | Development preview; Expedition listed |
-| **Knowledge & education** | Curated offline reference libraries, guides and lessons | Development preview; two verified ZIM listings |
-| **Maps** | Regional offline map and routing packs | Development preview; first map preset published; native routing verified |
-| **Applications** | Reviewed optional applications using supported native deployment paths | Planned; separate security review required |
-| **Collections** | Curated groups of compatible resources for specific preparedness needs | Offline Reference Starter; disposable native acceptance passed |
+| Category | Available resources |
+| --- | --- |
+| Themes | Expedition and Harbor, each with light and dark palettes |
+| Household preparedness | Outdoor Skills Q&A, Wikipedia: Knots |
+| Food and gardening | Based.Cooking, Cooking Q&A, Gardening & Landscaping Q&A |
+| Off-grid living and communications | Sustainable Living Q&A, Amateur Radio Q&A |
+| Repair | Motor Vehicle Mechanics, Woodworking, Home Improvement Q&A and iFixit Repair Guides |
+| Medical reference | WikiMed Medical Encyclopedia |
+| Education and computing | Wikipedia Mathematics, Chemistry, Physics and Climate Change; MDN Web Docs |
+| Maps | Liechtenstein offline map preset |
+| Applications | Candidate-specific review required; optional Tailscale is available through the core's reviewed module integration |
 
-### First theme: Expedition
+Browse the [theme catalog](catalog/index.json), [content catalog](content-catalog/index.json) and [collection catalog](collection-catalog/index.json) for exact current versions and compatibility. These are metadata listings, not archive mirrors.
 
-Forest-inspired greens, understated surfaces and high-contrast typography. Expedition includes both light and dark palettes using AfterGrid's existing theme system.
+### Themes
 
-| Light palette | Dark palette |
+| Expedition — forest-inspired | Harbor — maritime teal |
 | :---: | :---: |
-| ![Expedition light palette](docs/assets/expedition-light.svg) | ![Expedition dark palette](docs/assets/expedition-dark.svg) |
+| ![Expedition light palette](docs/assets/expedition-light.svg) | Maritime teal, light palette |
+| ![Expedition dark palette](docs/assets/expedition-dark.svg) | Maritime teal, dark palette |
 
-*Palette illustrations derived from the exact source package, not live portal screenshots.*
+*Palette illustrations derived from the theme source, not live portal screenshots.*
 
-**Version:** 1.0.0 · **License:** MIT · **Publisher:** AfterGrid
+### Collections
 
-[View theme source](themes/community.aftergrid.expedition/1.0.0/) · [View catalog release](https://github.com/ramseys1990/AfterGrid-Marketplace/pull/7)
+Choose a collection to start with a useful set of resources. Optional items remain optional, particularly the larger repair archives.
 
-Expedition is listed in [catalog revision 2](catalog/index.json). The source, exact artifact integrity, and fixture-transport core installation tests passed. Actual connected and disconnected appliance acceptance remains in progress.
+| Collection | Starting resources |
+| --- | --- |
+| Household Preparedness Starter | Outdoor Skills Q&A; optional Knots |
+| Emergency Communications Starter | Amateur Radio Q&A |
+| Homesteading & Gardening Starter | Gardening & Landscaping Q&A |
+| Food & Cooking Starter | Based.Cooking; optional Cooking Q&A |
+| Off-Grid Power & Water Starter | Sustainable Living Q&A |
+| Mechanical & Home Repair Starter | Vehicle Mechanics Q&A; optional Woodworking, Home Improvement and iFixit |
+| Medical Reference Starter | WikiMed |
+| Science & Mathematics | Wikipedia Mathematics, Chemistry and Physics |
+| Computing & Web Reference | MDN Web Docs |
+| Offline Reference Starter | Knots and Climate Change; optional Expedition theme |
 
-### Harbor
+Reference archives are snapshots, not live advice or professional certification. Community answers may be incomplete or unsafe in a particular situation. Medical material is general reference, not a clinical protocol; recipes are not validated food preservation instructions. iFixit is restricted to noncommercial use. Preserve original licenses and attribution. See the [content source review](docs/CONTENT_REVIEW.md) for exact archive and acceptance evidence.
 
-A maritime teal theme with light and dark palettes, created in the existing Theme Studio format. Minimum text contrast is 5.50:1 light and 5.59:1 dark. The actual core browser export, exact 806-byte artifact, local install and contributor source checks passed. [Source](themes/community.aftergrid.harbor/1.0.0/) · [Theme catalog revision 3](catalog/index.json) · MIT license.
-
-### First content packs
-
-| Pack | Category | Archive size |
-| --- | --- | ---: |
-| [Wikipedia: Knots](content/community.aftergrid.wikipedia-knots/1.0.0/) | Knowledge | 14.1 MB |
-| [Wikipedia: Climate Change](content/community.aftergrid.wikipedia-climate/1.0.0/) | Education | 12.1 MB |
-
-Both are English October 2026 Kiwix ZIM archives. The exact downloaded bytes, native indexing, removal/restoration and disconnected article reading were verified in disposable tests. General reference only; not certified rescue instruction or live weather forecasts. See [source and license review](docs/CONTENT_REVIEW.md) and [content catalog revision 3](content-catalog/index.json). The marketplace contains metadata only, not copies of the archives.
-
-**[Liechtenstein — Offline Map](content/community.aftergrid.liechtenstein-map/1.0.0/)** uses the November 28, 2026 Protomaps build and a native regional estimate. The observed 4.44 MB test archive is not a promised download size. Map acquisition, local verification and disconnected re-verification passed. [Native Kopia acceptance](https://github.com/ramseys1990/AfterGrid/actions/runs/46284369226) recovered both published ZIMs and the map from exact read-only snapshots with the source repository unchanged. This is package-level recovery, not a full replacement appliance or physical LAN test. Actual Geofabrik acquisition, checksum verification, native graph build and offline driving, walking and cycling passed in [routing acceptance run 46294077511](https://github.com/ramseys1990/AfterGrid/actions/runs/46294077511). Provider connectivity remains intermittent. Native Resources supports routing acquisition; a curated routing marketplace listing has not been published. M2 development acceptance is complete; physical appliance and release gates remain separate.
-
-### First collection: Offline Reference Starter
-
-[Offline Reference Starter](collections/community.aftergrid.offline-reference-starter/1.0.0/) groups the two Wikipedia archives with optional Expedition. Shared Kiwix installation, partial failure and retry, and disconnected reading passed disposable native acceptance. [Collection catalog](collection-catalog/index.json).
+Native indexing and disconnected reading have been exercised on the listed reference archives. Representative native Kopia recovery has passed; individual archives have not all been separately restored through Kopia. Physical appliance acceptance remains tracked in the core project. The v2.0.0 baseline's [hosted checks](https://github.com/ramseys1990/AfterGrid/actions/runs/48979213046) passed native Marketplace compatibility.
 
 ## Getting started
 
@@ -81,12 +82,12 @@ Both are English October 2026 Kiwix ZIM archives. The exact downloaded bytes, na
 The marketplace is designed to be accessed through the AfterGrid portal. It is **not a standalone application**, and there is no separate marketplace installation command.
 
 1. Install AfterGrid using the [official quick-start guide](https://github.com/ramseys1990/AfterGrid#quick-start).
-2. On a compatible development build containing the marketplace integration, sign in as administrator and open **Market** in the portal.
+2. On a compatible AfterGrid installation, sign in as administrator and open **Market** in the portal.
 3. Refresh the catalog when internet access is available.
 4. Browse compatible packages, review the details and confirm installation.
 5. For themes, select your installed design in **Appearance**. For content, start Kiwix first, confirm the download, then use the existing Library and Downloads screens.
 
-This is the intended user journey; not all steps have completed acceptance yet. Existing local theme imports and built-in themes remain available independently of marketplace publication. Downloaded resources require appropriate local storage and, where applicable, their native application.
+Hosted native acceptance has passed for representative workflows; physical appliance acceptance remains separate. Existing local theme imports and built-in themes remain available independently of marketplace publication. Downloaded resources require appropriate local storage and, where applicable, their native application.
 
 ### Designed for disconnected use
 
