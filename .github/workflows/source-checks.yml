@@ -61,3 +61,22 @@ jobs:
           else
             .venv/bin/python tools/check_collection_catalog.py
           fi
+      - name: Check catalog with published AfterGrid
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          if git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- catalog/index.json content-catalog/index.json collection-catalog/index.json; then
+            echo "No catalog change"; exit 0
+          fi
+          # Reuse the released core's native selectors. Fetch only the immutable
+          # v2.0.0 source, with no credentials or appliance installation.
+          core="$RUNNER_TEMP/aftergrid-catalog-check"
+          git init -q "$core"
+          git -C "$core" fetch --depth=1 https://github.com/ramseys1990/AfterGrid.git cbdf7aaf056943f2b3f07ad988ba5d2571fb5bf9
+          git -C "$core" checkout --detach FETCH_HEAD
+          test "$(git -C "$core" rev-parse HEAD)" = cbdf7aaf056943f2b3f07ad988ba5d2571fb5bf9
+          test "$(cat "$core/core/VERSION")" = 2.0.0
+          python3 "$core/tests/marketplace_baseline_smoke.py" --candidate "$HEAD_SHA"
