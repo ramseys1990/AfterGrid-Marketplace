@@ -82,3 +82,11 @@ Before listing:
 - Validate source, native compatibility and exact collection references before catalog publication. Do not mirror or alter the archive or imply endorsement.
 
 This is a source-review priority, not a published package. NHS Medicines remains withheld under its existing rights review.
+
+## December 14 — Wikibooks English
+
+The [publisher copyright policy](https://en.wikibooks.org/wiki/Wikibooks:Copyrights) describes CC BY-SA 4.0 text and GFDL dual licensing where applicable, with attribution and additional rights for some imported works. Preserve native notices, contributor credits and source links. The [official Kiwix directory](https://lb.download.kiwix.org/zim/wikibooks/) identifies the October 2026 no-picture edition; directory date October 25. This is a community-edited general reference, not a complete curriculum, certified instruction or authoritative emergency manual.
+
+The exact 3,544,612,812-byte archive (SHA-256 `bda3410005656daeb523c81774e151b750cd5a8828f081ded0848cd7fdccba7c`) passed [official metadata verification](https://github.com/ramseys1990/AfterGrid/actions/runs/49210238924/job/151388012508) and [native acquisition, indexing and disconnected reading](https://github.com/ramseys1990/AfterGrid/actions/runs/49432748334/job/152161779073). The runner measured 896.4 seconds for acquisition/indexing. No individual Kopia restore or page-by-page review was performed. Stage metadata only; native Kiwix fetches the unchanged archive. Keep this a standalone optional download, not a required collection member. Separate catalog staging and core compatibility review remain required.
+
+Ready.gov update: [focused native notice review](https://github.com/ramseys1990/AfterGrid/actions/runs/49207660455/job/151379718794) passed. All twelve samples retained original FEMA policy links, date markers and non-endorsement language, but nine were translations of the same power-outage page and none had an explicit license marker. No full rights clearance. Leave it unlisted and use official printable references in the Field Guide. Do not repeat the same sample merely to obtain duplicate evidence.
