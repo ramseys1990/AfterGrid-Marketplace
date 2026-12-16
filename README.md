@@ -27,7 +27,7 @@ The AfterGrid Marketplace is the curated community repository for extending [Aft
 
 Our goal is to make useful additions easy to discover, review and install without requiring users to manage Docker commands, separate accounts or another server. Prepare online; keep using your installed resources locally when the internet is unavailable.
 
-The Marketplace currently lists two themes, 18 offline reference archives, one regional map preset and ten collections. The published catalog revisions support AfterGrid v2.0.0 as well as compatible earlier builds. Physical disconnected transfer and community application acceptance remain separate from hosted testing.
+The Marketplace currently lists two themes, 19 offline reference archives, one regional map preset and ten collections. The published catalog revisions support AfterGrid v2.0.0 as well as compatible earlier builds. Physical disconnected transfer and community application acceptance remain separate from hosted testing.
 
 ## Discover the catalog
 
@@ -39,7 +39,7 @@ The Marketplace currently lists two themes, 18 offline reference archives, one r
 | Off-grid living and communications | Sustainable Living Q&A, Amateur Radio Q&A |
 | Repair | Motor Vehicle Mechanics, Woodworking, Home Improvement Q&A and iFixit Repair Guides |
 | Medical reference | WikiMed Medical Encyclopedia |
-| Education and computing | Wikipedia Mathematics, Chemistry, Physics and Climate Change; MDN Web Docs; Wikibooks (optional, no illustrations) |
+| Education and computing | Wikipedia Mathematics, Chemistry, Physics and Climate Change; MDN Web Docs; Wikibooks (optional, no illustrations); Wikipedia English Mini (optional, article introductions, 13.40 GiB) |
 | Maps | Liechtenstein offline map preset |
 | Applications | Candidate-specific review required; optional Tailscale is available through the core's reviewed module integration |
 
