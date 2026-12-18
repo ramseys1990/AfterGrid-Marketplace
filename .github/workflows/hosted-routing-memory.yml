@@ -1,0 +1,103 @@
+name: Hosted routing memory comparison
+on:
+  push:
+    branches: [pilot/hosted-routing-pack]
+    paths: [.github/workflows/hosted-routing-memory.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  offline:
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [standard, light, control]
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    env:
+      IMAGE: ghcr.io/valhalla/valhalla:3.9.3
+      PROFILE: ${{ matrix.profile }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: ramseys1990/AfterGrid
+          ref: 4593a928b3d739913601cb496a65c6b26564da8f
+          path: source
+          persist-credentials: false
+          sparse-checkout: modules/routing
+      - uses: actions/download-artifact@v4
+        with:
+          name: sc-ga-graph
+          github-token: ${{ github.token }}
+          run-id: 50224749610
+      - name: Serve restored graph without source data or network
+        shell: bash
+        run: |
+          set -euo pipefail
+          uname -m
+          docker pull "$IMAGE"
+          test "$(docker image inspect "$IMAGE" --format '{{.Architecture}}')" = "$ARCH"
+          sha256sum -c SHA256SUMS
+          mkdir restored
+          cat parts/* | zstd -dq | tar -C restored -xf -
+          test ! -e restored/region.osm.pbf
+          sudo chown -R 10001:10001 restored/tiles
+          args=(--network none --read-only --tmpfs /tmp --user 10001:10001 --cap-drop ALL
+            --security-opt no-new-privileges -v "$PWD/source/modules/routing:/aftergrid:ro")
+          limit=512m
+          case "$PROFILE" in
+            standard) limit=1g ;;
+            light)
+              sed -i 's/--mjolnir-max-cache-size 134217728/--mjolnir-max-cache-size 33554432/' source/modules/routing/config.sh
+              sed -i 's@valhalla_service /tmp/valhalla.json 2@valhalla_service /tmp/valhalla.json 1@' source/modules/routing/serve.sh
+              grep -q '33554432' source/modules/routing/config.sh
+              grep -q 'valhalla.json 1' source/modules/routing/serve.sh ;;
+          esac
+          id=$(docker run -d "${args[@]}" --memory="$limit" --memory-swap="$limit" \
+            -v "$PWD/restored:/routing:ro" --entrypoint /bin/sh "$IMAGE" /aftergrid/serve.sh)
+          report() {
+            docker inspect -f 'OOMKilled={{.State.OOMKilled}} status={{.State.Status}} exit={{.State.ExitCode}}' "$id"
+            docker events --since 10m --until "$(date -u +%FT%T.%NZ)" --filter "container=$id" --filter event=oom || true
+            docker logs --tail 4 "$id"
+            docker rm -f "$id"
+          }
+          trap report EXIT
+          docker exec -i "$id" python3 - <<'PY'
+          import json, time, urllib.request
+          greenville=(-82.3940,34.8526)
+          atlanta=(-84.3880,33.7490)
+          augusta=(-81.9689,33.4752)
+          north_augusta=(-81.9712,33.4950)
+          cases=[("Greenville-Atlanta","auto",greenville,atlanta,190,310),
+                 ("Atlanta-Greenville","auto",atlanta,greenville,190,310),
+                 ("Greenville-Charleston","auto",greenville,(-79.9311,32.7765),300,500)]
+          for mode in ("auto","pedestrian","bicycle"):
+              cases.extend([("SC-GA",mode,north_augusta,augusta,1,20),
+                            ("GA-SC",mode,augusta,north_augusta,1,20)])
+          for name,mode,a,b,low,high in cases * 3:
+              print("peak so far",open("/sys/fs/cgroup/memory.peak").read().strip(),flush=True)
+              data=json.dumps(dict(locations=[dict(lon=x,lat=y) for x,y in (a,b)],costing=mode,units="kilometers")).encode()
+              for attempt in range(20):
+                  try:
+                      with urllib.request.urlopen("http://127.0.0.1:8002/route",data,timeout=20) as response:
+                          trip=json.load(response)["trip"]
+                      break
+                  except urllib.error.HTTPError as exc:
+                      print(name,mode,exc.read()[:500])
+                      raise
+                  except urllib.error.URLError:
+                      if attempt==19: raise
+                      time.sleep(1)
+              assert trip["status"]==0 and trip["summary"]["length"]>0 and trip["legs"][0]["maneuvers"]
+              length=trip["summary"]["length"]
+              print(name,mode,length,"km",trip["summary"]["time"],"seconds",flush=True)
+              assert low < length < high and len(trip["legs"])==1 and trip["legs"][0]["shape"]
+          PY
+          docker exec "$id" cat /sys/fs/cgroup/memory.peak /sys/fs/cgroup/memory.events
