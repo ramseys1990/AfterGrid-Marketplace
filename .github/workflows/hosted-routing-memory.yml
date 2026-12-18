@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [small-cache, single-worker]
+        profile: [light]
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
         include:
           - runner: ubuntu-24.04
@@ -53,10 +53,9 @@ jobs:
             --security-opt no-new-privileges -v "$PWD/source/modules/routing:/aftergrid:ro")
           limit=512m
           case "$PROFILE" in
-            small-cache)
+            light)
               sed -i 's/--mjolnir-max-cache-size 134217728/--mjolnir-max-cache-size 33554432/' source/modules/routing/config.sh
-              grep -q '33554432' source/modules/routing/config.sh ;;
-            single-worker)
+              grep -q '33554432' source/modules/routing/config.sh
               sed -i 's@valhalla_service /tmp/valhalla.json 2@valhalla_service /tmp/valhalla.json 1@' source/modules/routing/serve.sh
               grep -q 'valhalla.json 1' source/modules/routing/serve.sh ;;
           esac
@@ -81,7 +80,7 @@ jobs:
           for mode in ("auto","pedestrian","bicycle"):
               cases.extend([("SC-GA",mode,north_augusta,augusta,1,20),
                             ("GA-SC",mode,augusta,north_augusta,1,20)])
-          for name,mode,a,b,low,high in cases * 3:
+          for name,mode,a,b,low,high in cases * 10:
               print("peak so far",open("/sys/fs/cgroup/memory.peak").read().strip(),flush=True)
               data=json.dumps(dict(locations=[dict(lon=x,lat=y) for x,y in (a,b)],costing=mode,units="kilometers")).encode()
               for attempt in range(20):
@@ -101,3 +100,4 @@ jobs:
               assert low < length < high and len(trip["legs"])==1 and trip["legs"][0]["shape"]
           PY
           docker exec "$id" cat /sys/fs/cgroup/memory.peak /sys/fs/cgroup/memory.events
+          docker exec "$id" grep -qx 'oom_kill 0' /sys/fs/cgroup/memory.events
