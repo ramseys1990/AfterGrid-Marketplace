@@ -30,7 +30,7 @@ jobs:
           [[ "$md5" =~ ^[a-fA-F0-9]{32}$ ]]
           echo "$md5  input/region.osm.pbf" | md5sum -c -
           sha256sum input/region.osm.pbf
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: ramseys1990/AfterGrid
           ref: 4593a928b3d739913601cb496a65c6b26564da8f
@@ -49,13 +49,14 @@ jobs:
           docker run --rm "${args[@]}" --memory=2g --memory-swap=2g -v "$PWD/input:/routing" \
             --entrypoint /bin/sh "$IMAGE" /aftergrid/build.sh initial
           mkdir restored parts
-          tar -C input -cf - tiles | zstd -q -T2 | split -b 256K -d - parts/monaco.zst.
+          sudo tar -C input -cf - tiles | zstd -q -T2 | split -b 256K -d - parts/monaco.zst.
           sha256sum parts/* > SHA256SUMS
           sha256sum -c SHA256SUMS
           cat parts/* | zstd -dq | tar -C restored -xf -
-          diff -qr input/tiles restored/tiles
+          sudo diff -qr input/tiles restored/tiles
           test ! -e restored/region.osm.pbf
-          du -sb input/tiles parts
+          sudo chown -R 10001:10001 restored/tiles
+          sudo du -sb input/tiles parts
           id=$(docker run -d "${args[@]}" --memory=512m --memory-swap=512m \
             -v "$PWD/restored:/routing:ro" --entrypoint /bin/sh "$IMAGE" /aftergrid/serve.sh)
           trap 'docker logs --tail 8 "$id"; docker rm -f "$id"' EXIT
