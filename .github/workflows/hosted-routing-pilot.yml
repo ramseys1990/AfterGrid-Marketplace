@@ -1,0 +1,76 @@
+name: Hosted routing pack pilot
+on:
+  push:
+    branches: [pilot/hosted-routing-pack]
+    paths: [.github/workflows/hosted-routing-pilot.yml]
+permissions:
+  contents: read
+jobs:
+  monaco:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      SOURCE: https://download.geofabrik.de/europe/monaco-latest.osm.pbf
+      IMAGE: ghcr.io/valhalla/valhalla:3.9.3
+    steps:
+      - name: Fetch and verify the regional extract independently of catalog refresh
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir input
+          fetch() {
+            curl --proto '=https' --proto-redir '=https' -fsSL --max-redirs 3 \
+              --connect-timeout 10 --max-time 45 --retry 2 --retry-delay 10 \
+              --retry-connrefused --retry-max-time 110 --max-filesize "$3" \
+              -w '%{http_code} %{size_download} bytes from %{url_effective}\n' "$1" -o "$2"
+          }
+          fetch "$SOURCE.md5" digest 4096
+          fetch "$SOURCE" input/region.osm.pbf 16777216
+          md5=$(awk 'NR==1 {print $1}' digest)
+          [[ "$md5" =~ ^[a-fA-F0-9]{32}$ ]]
+          echo "$md5  input/region.osm.pbf" | md5sum -c -
+          sha256sum input/region.osm.pbf
+      - uses: actions/checkout@v4
+        with:
+          repository: ramseys1990/AfterGrid
+          ref: 4593a928b3d739913601cb496a65c6b26564da8f
+          path: source
+          persist-credentials: false
+          sparse-checkout: modules/routing
+      - name: Build offline and test a graph-only transfer
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull "$IMAGE"
+          docker image inspect "$IMAGE" --format '{{index .RepoDigests 0}}'
+          args=(--network none --read-only --tmpfs /tmp --user 10001:10001 --cap-drop ALL
+            --security-opt no-new-privileges -v "$PWD/source/modules/routing:/aftergrid:ro")
+          sudo chown -R 10001:10001 input
+          docker run --rm "${args[@]}" --memory=2g --memory-swap=2g -v "$PWD/input:/routing" \
+            --entrypoint /bin/sh "$IMAGE" /aftergrid/build.sh initial
+          mkdir restored parts
+          tar -C input -cf - tiles | zstd -q -T2 | split -b 256K -d - parts/monaco.zst.
+          sha256sum parts/* > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          cat parts/* | zstd -dq | tar -C restored -xf -
+          diff -qr input/tiles restored/tiles
+          test ! -e restored/region.osm.pbf
+          du -sb input/tiles parts
+          id=$(docker run -d "${args[@]}" --memory=512m --memory-swap=512m \
+            -v "$PWD/restored:/routing:ro" --entrypoint /bin/sh "$IMAGE" /aftergrid/serve.sh)
+          trap 'docker logs --tail 8 "$id"; docker rm -f "$id"' EXIT
+          docker exec -i "$id" python3 - <<'PY'
+          import json, time, urllib.request
+          for mode in ("auto","pedestrian","bicycle"):
+              data=json.dumps(dict(locations=[dict(lon=7.4218,lat=43.7311),dict(lon=7.4275,lat=43.7390)],costing=mode)).encode()
+              for attempt in range(20):
+                  try:
+                      with urllib.request.urlopen("http://127.0.0.1:8002/route",data,timeout=4) as response:
+                          trip=json.load(response)["trip"]
+                      break
+                  except urllib.error.URLError:
+                      if attempt==19: raise
+                      time.sleep(1)
+              assert trip["status"]==0 and trip["summary"]["length"]>0 and trip["legs"][0]["maneuvers"]
+              print(mode,trip["summary"]["length"],"km")
+          PY
