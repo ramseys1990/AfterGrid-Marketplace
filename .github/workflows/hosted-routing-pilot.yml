@@ -8,12 +8,12 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 42
+    timeout-minutes: 55
     env:
-      SOURCE: https://download.geofabrik.de/north-america/us/south-carolina-latest.osm.pbf
+      SOURCE: https://download.geofabrik.de/north-america/us/
       IMAGE: ghcr.io/valhalla/valhalla:3.9.3
     steps:
-      - name: Fetch and verify the regional extract independently of catalog refresh
+      - name: Fetch matching South Carolina and Georgia extracts
         shell: bash
         run: |
           set -euo pipefail
@@ -24,14 +24,31 @@ jobs:
               --retry-connrefused --retry-max-time 950 --max-filesize "$3" \
               -w '%{http_code} %{size_download} bytes from %{url_effective}\n' "$1" -o "$2"
           }
-          fetch "$SOURCE.md5" digest 4096
-          fetch "$SOURCE" input/region.osm.pbf 536870912
-          md5=$(awk 'NR==1 {print $1}' digest)
-          [[ "$md5" =~ ^[a-fA-F0-9]{32}$ ]]
-          echo "$md5  input/region.osm.pbf" | md5sum -c -
-          sha256sum input/region.osm.pbf | tee source.sha256
-          echo 'South Carolina routing graph, © OpenStreetMap contributors. ODbL 1.0 https://www.openstreetmap.org/copyright' > NOTICE
-          echo "Source: $SOURCE via Geofabrik. Valhalla 3.9.3. Temporary test data only." >> NOTICE
+          echo 'South Carolina and Georgia, © OpenStreetMap contributors. ODbL 1.0 https://www.openstreetmap.org/copyright' > NOTICE
+          echo 'Geofabrik extracts, Valhalla 3.9.3, temporary routing test only.' >> NOTICE
+          for region in georgia south-carolina; do
+            url="${SOURCE}${region}-latest.osm.pbf"
+            echo "$url" >> NOTICE
+            fetch "$url.md5" "$region.md5" 4096
+            fetch "$url" "$region.osm.pbf" 671088640
+            md5=$(awk 'NR==1 {print $1}' "$region.md5")
+            [[ "$md5" =~ ^[a-fA-F0-9]{32}$ ]]
+            echo "$md5  $region.osm.pbf" | md5sum -c -
+          done
+          sha256sum *.osm.pbf | tee source.sha256
+      - name: Merge matching snapshots and check road references
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends osmium-tool
+          ga=$(osmium fileinfo -g header.option.osmosis_replication_timestamp georgia.osm.pbf)
+          sc=$(osmium fileinfo -g header.option.osmosis_replication_timestamp south-carolina.osm.pbf)
+          echo "Georgia $ga, South Carolina $sc" | tee -a NOTICE
+          test -n "$ga" && test "$ga" = "$sc" || exit 1
+          osmium merge georgia.osm.pbf south-carolina.osm.pbf -o input/region.osm.pbf
+          osmium check-refs input/region.osm.pbf
+          sha256sum input/region.osm.pbf | tee -a source.sha256
       - uses: actions/checkout@v6
         with:
           repository: ramseys1990/AfterGrid
@@ -51,7 +68,7 @@ jobs:
           docker run --rm "${args[@]}" --memory=4g --memory-swap=4g -v "$PWD/input:/routing" \
             --entrypoint /bin/sh "$IMAGE" /aftergrid/build.sh initial
           mkdir restored parts
-          sudo tar -C input -cf - tiles | zstd -q -T2 | split -b 64M -d - parts/south-carolina.zst.
+          sudo tar -C input -cf - tiles | zstd -q -T2 | split -b 64M -d - parts/sc-ga.zst.
           sha256sum parts/* > SHA256SUMS
           sha256sum -c SHA256SUMS
           cat parts/* | zstd -dq | tar -C restored -xf -
@@ -61,7 +78,7 @@ jobs:
           sudo du -sb input/tiles parts
       - uses: actions/upload-artifact@v4
         with:
-          name: sc-graph
+          name: sc-ga-graph
           path: |
             parts/
             SHA256SUMS
@@ -95,7 +112,7 @@ jobs:
           sparse-checkout: modules/routing
       - uses: actions/download-artifact@v4
         with:
-          name: sc-graph
+          name: sc-ga-graph
       - name: Serve restored graph without source data or network
         shell: bash
         run: |
@@ -115,20 +132,32 @@ jobs:
           trap 'docker logs --tail 8 "$id"; docker rm -f "$id"' EXIT
           docker exec -i "$id" python3 - <<'PY'
           import json, time, urllib.request
-          for mode in ("auto","pedestrian","bicycle","long-drive"):
-              long_trip=mode=="long-drive"
-              data=json.dumps(dict(locations=[dict(lon=-82.3940,lat=34.8526),dict(lon=-79.9311,lat=32.7765) if long_trip else dict(lon=-82.4090,lat=34.8485)],costing="auto" if long_trip else mode)).encode()
+          greenville=(-82.3940,34.8526)
+          atlanta=(-84.3880,33.7490)
+          augusta=(-81.9689,33.4752)
+          north_augusta=(-81.9712,33.4950)
+          cases=[("Greenville-Atlanta","auto",greenville,atlanta,190,310),
+                 ("Atlanta-Greenville","auto",atlanta,greenville,190,310),
+                 ("Greenville-Charleston","auto",greenville,(-79.9311,32.7765),300,500)]
+          for mode in ("auto","pedestrian","bicycle"):
+              cases.extend([("SC-GA",mode,north_augusta,augusta,1,20),
+                            ("GA-SC",mode,augusta,north_augusta,1,20)])
+          for name,mode,a,b,low,high in cases:
+              data=json.dumps(dict(locations=[dict(lon=x,lat=y) for x,y in (a,b)],costing=mode,units="kilometers")).encode()
               for attempt in range(20):
                   try:
                       with urllib.request.urlopen("http://127.0.0.1:8002/route",data,timeout=20) as response:
                           trip=json.load(response)["trip"]
                       break
+                  except urllib.error.HTTPError as exc:
+                      print(name,mode,exc.read()[:500])
+                      raise
                   except urllib.error.URLError:
                       if attempt==19: raise
                       time.sleep(1)
               assert trip["status"]==0 and trip["summary"]["length"]>0 and trip["legs"][0]["maneuvers"]
               length=trip["summary"]["length"]
-              assert (300 < length < 500) if long_trip else (0.5 < length < 10)
-              print(mode,length,"km",trip["summary"]["time"],"seconds")
+              print(name,mode,length,"km",trip["summary"]["time"],"seconds",flush=True)
+              assert low < length < high and len(trip["legs"])==1 and trip["legs"][0]["shape"]
           PY
           docker exec "$id" cat /sys/fs/cgroup/memory.peak
