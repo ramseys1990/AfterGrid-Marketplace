@@ -1,0 +1,109 @@
+name: Hosted routing package validation
+on:
+  push:
+    branches: [pilot/hosted-routing-pack]
+    paths: [.github/workflows/hosted-routing-package.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sc-ga-graph
+          github-token: ${{ github.token }}
+          run-id: 50224749610
+      - name: Verify graph archive and prepare test manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, pathlib, re, subprocess, tarfile
+          from pathlib import PurePosixPath
+
+          chunks = sorted(pathlib.Path("parts").iterdir())
+          assert 0 < len(chunks) <= 32
+          checks = pathlib.Path("SHA256SUMS").read_text().splitlines()
+          assert len(checks) == len(chunks)
+          parts = []
+          for i, (chunk, check) in enumerate(zip(chunks, checks)):
+              assert chunk.name == f"sc-ga.zst.{i:02d}"
+              assert chunk.is_file() and not chunk.is_symlink()
+              size = chunk.stat().st_size
+              assert 0 < size <= 64 * 1024**2
+              assert i == len(chunks) - 1 or size == 64 * 1024**2
+              with chunk.open("rb") as stream:
+                  digest = hashlib.file_digest(stream, "sha256").hexdigest()
+              assert check == f"{digest}  {chunk.as_posix()}"
+              parts.append(dict(name=chunk.name, size_bytes=size, sha256=digest))
+
+          # No extraction: inspect the complete decompressed stream and reject
+          # unsafe paths, links, special entries, duplicates and oversized graphs.
+          total = tiles = 0
+          seen = set()
+          marker = None
+          reader = subprocess.Popen(["cat", *(str(p) for p in chunks)], stdout=subprocess.PIPE)
+          decoder = subprocess.Popen(["zstd", "-dq"], stdin=reader.stdout, stdout=subprocess.PIPE)
+          reader.stdout.close()
+          try:
+              with tarfile.open(fileobj=decoder.stdout, mode="r|") as archive:
+                  for member in archive:
+                      path = PurePosixPath(member.name)
+                      assert not path.is_absolute() and path.parts and path.parts[0] == "tiles"
+                      assert ".." not in path.parts and "\\" not in member.name
+                      assert str(path) not in seen and len(seen) < 200000
+                      seen.add(str(path))
+                      assert member.isdir() or member.isfile()
+                      assert 0 <= member.size <= 512 * 1024**2
+                      total += member.size
+                      assert total <= 2 * 1024**3
+                      if member.isfile() and path.suffix == ".gph":
+                          tiles += 1
+                      if str(path) == "tiles/.aftergrid-source":
+                          assert member.isfile() and member.size <= 160
+                          marker = archive.extractfile(member).read().decode("ascii")
+                      if str(path) == "tiles/.aftergrid-ready":
+                          assert member.isfile() and member.size == 0
+              # Consume the remaining stream so decompression exit is verified.
+              while decoder.stdout.read(65536):
+                  pass
+          finally:
+              decoder.stdout.close()
+              decoder_rc = decoder.wait()
+              reader_rc = reader.wait()
+          assert decoder_rc == reader_rc == 0
+          assert tiles and "tiles/.aftergrid-ready" in seen and marker
+          match = re.fullmatch(r"([1-9][0-9]{0,11}) ([a-f0-9]{64}) ([a-f0-9]{32})\n", marker)
+          assert match
+          expected = "e17d2f4fd4f67fe58375292b7b9123de9f0b7e4a5c185c36c5d0c55e4ce12f6e"
+          assert match[2] == expected
+          assert f"{expected}  input/region.osm.pbf" in pathlib.Path("source.sha256").read_text().splitlines()
+          manifest = dict(
+              format="aftergrid-hosted-routing-pilot-1",
+              region_ids=["georgia", "south-carolina"],
+              snapshot_timestamp="2026-12-17T21:20:51Z",
+              engine_image="ghcr.io/valhalla/valhalla:3.9.3@sha256:cf618ccafdead96829282acc81a70aa00947c2f28ddcf118f0194acf2fbc7e9d",
+              core_build_commit="4593a928b3d739913601cb496a65c6b26564da8f",
+              source_size_bytes=int(match[1]), source_sha256=match[2], source_md5=match[3],
+              graph_file_bytes=total, graph_tile_count=tiles,
+              compressed_bytes=sum(part["size_bytes"] for part in parts),
+              parts=parts, license="ODbL-1.0",
+              attribution="OpenStreetMap contributors",
+              evidence_run=50224749610, serving_evidence_run=50226903922,
+              distribution="test-only",
+          )
+          pathlib.Path("pilot-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+          print(json.dumps(manifest, indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sc-ga-test-manifest
+          path: |
+            pilot-manifest.json
+            NOTICE
+            source.sha256
+          if-no-files-found: error
+          retention-days: 1
