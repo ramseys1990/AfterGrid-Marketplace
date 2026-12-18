@@ -1,0 +1,159 @@
+name: Hosted routing staged import pilot
+on:
+  push:
+    branches: [pilot/hosted-routing-pack]
+    paths: [.github/workflows/hosted-routing-import.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  staged-import:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sc-ga-graph
+          github-token: ${{ github.token }}
+          run-id: 50224749610
+          path: package
+      - uses: actions/download-artifact@v4
+        with:
+          name: sc-ga-test-manifest
+          github-token: ${{ github.token }}
+          run-id: 50228663604
+          path: metadata
+      - name: Test bounded staged extraction and refusal
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re, shutil, subprocess, tarfile, tempfile
+
+          root = pathlib.Path("routing")
+          root.mkdir()
+          manifest = json.loads(pathlib.Path("metadata/pilot-manifest.json").read_text())
+          assert manifest["format"] == "aftergrid-hosted-routing-pilot-1"
+          assert manifest["region_ids"] == ["georgia", "south-carolina"]
+          assert manifest["source_sha256"] == "e17d2f4fd4f67fe58375292b7b9123de9f0b7e4a5c185c36c5d0c55e4ce12f6e"
+          assert 0 < manifest["graph_file_bytes"] <= 2 * 1024**3
+          assert 0 < manifest["compressed_bytes"] <= 2 * 1024**3
+          assert 0 < len(manifest["parts"]) <= 32
+          parts = pathlib.Path("package/parts")
+
+          def stage():
+              # Disposable test only; production needs the existing worker lock.
+              target = root / "tiles-next"
+              if target.exists() or target.is_symlink():
+                  raise ValueError("Retained slot occupied")
+              if shutil.disk_usage(root).free < manifest["graph_file_bytes"] + 512 * 1024**2:
+                  raise ValueError("Insufficient disk space")
+              files = []
+              for i, part in enumerate(manifest["parts"]):
+                  name = f"sc-ga.zst.{i:02d}"
+                  if part["name"] != name:
+                      raise ValueError("Unexpected part name")
+                  path = parts / name
+                  if path.is_symlink() or not path.is_file() or path.stat().st_size != part["size_bytes"]:
+                      raise ValueError("Part size mismatch")
+                  with path.open("rb") as stream:
+                      if hashlib.file_digest(stream, "sha256").hexdigest() != part["sha256"]:
+                          raise ValueError("Part checksum mismatch")
+                  files.append(path)
+              assert sum(p.stat().st_size for p in files) == manifest["compressed_bytes"]
+              with tempfile.TemporaryDirectory(prefix=".hosted-pilot-", dir=root) as work:
+                  folder = pathlib.Path(work) / "graph"
+                  folder.mkdir()
+                  seen = set()
+                  total = tiles = 0
+                  source = ready = False
+                  reader = subprocess.Popen(["cat", *map(str, files)], stdout=subprocess.PIPE)
+                  decoder = subprocess.Popen(["zstd", "-dq"], stdin=reader.stdout, stdout=subprocess.PIPE)
+                  reader.stdout.close()
+                  try:
+                      with tarfile.open(fileobj=decoder.stdout, mode="r|") as archive:
+                          for entry in archive:
+                              name = entry.name.rstrip("/")
+                              if not re.fullmatch(r"tiles(?:/[A-Za-z0-9_.-]+)*", name):
+                                  raise ValueError("Invalid archive path")
+                              path = pathlib.PurePosixPath(name)
+                              if any(p in (".", "..") for p in path.parts) or name in seen or len(seen) >= 200000:
+                                  raise ValueError("Duplicate or unsafe path")
+                              seen.add(name)
+                              if not (entry.isdir() or entry.isfile()) or not 0 <= entry.size <= 512 * 1024**2:
+                                  raise ValueError("Invalid archive member")
+                              total += entry.size
+                              if total > manifest["graph_file_bytes"]:
+                                  raise ValueError("Unpacked size exceeds manifest")
+                              out = folder.joinpath(*path.parts[1:])
+                              if entry.isdir():
+                                  out.mkdir(parents=True, exist_ok=True)
+                                  continue
+                              if name == "tiles/.aftergrid-ready":
+                                  ready = entry.size == 0
+                                  continue
+                              if name == "tiles/.aftergrid-source":
+                                  expected = f'{manifest["source_size_bytes"]} {manifest["source_sha256"]} {manifest["source_md5"]}\n'.encode()
+                                  source = entry.size == len(expected) and archive.extractfile(entry).read() == expected
+                                  continue
+                              if path.suffix != ".gph":
+                                  raise ValueError("Unexpected file")
+                              out.parent.mkdir(parents=True, exist_ok=True)
+                              with out.open("xb") as dest:
+                                  shutil.copyfileobj(archive.extractfile(entry), dest, 65536)
+                              if out.stat().st_size != entry.size:
+                                  raise ValueError("Truncated tile")
+                              tiles += 1
+                      while decoder.stdout.read(65536):
+                          pass
+                  finally:
+                      decoder.stdout.close()
+                      dec_rc = decoder.wait()
+                      cat_rc = reader.wait()
+                  if dec_rc or cat_rc or not source or not ready or total != manifest["graph_file_bytes"] or tiles != manifest["graph_tile_count"]:
+                      raise ValueError("Incomplete graph")
+                  # Hosted provenance stays separate from local-PBF proof.
+                  (folder / ".aftergrid-hosted-pilot.json").write_text(json.dumps(manifest))
+                  (folder / ".aftergrid-ready").touch()
+                  if target.exists() or target.is_symlink():
+                      raise ValueError("Retained slot occupied")
+                  folder.rename(target)
+
+          active = root / "tiles"
+          active.mkdir()
+          (active / ".aftergrid-ready").touch()
+          (active / "sentinel").write_text("retained")
+          selector = root / "active-slot"
+          selector.write_text("tiles\n")
+          first = parts / manifest["parts"][0]["name"]
+          with first.open("r+b") as stream:
+              initial = stream.read(1)
+              stream.seek(0)
+              stream.write(bytes([initial[0] ^ 1]))
+          try:
+              stage()
+          except ValueError as exc:
+              assert "checksum" in str(exc)
+          else:
+              raise AssertionError("Corrupted chunk accepted")
+          finally:
+              with first.open("r+b") as stream:
+                  stream.write(initial)
+          assert not (root / "tiles-next").exists()
+          assert not list(root.glob(".hosted-pilot-*"))
+          stage()
+          assert (root / "tiles-next/.aftergrid-ready").is_file()
+          assert not (root / "tiles-next/.aftergrid-source").exists()
+          assert not (root / "incoming.osm.pbf").exists()
+          try:
+              stage()
+          except ValueError as exc:
+              assert "occupied" in str(exc)
+          else:
+              raise AssertionError("Retained candidate overwritten")
+          assert selector.read_text() == "tiles\n"
+          assert (active / "sentinel").read_text() == "retained"
+          assert len(list((root / "tiles-next").rglob("*.gph"))) == manifest["graph_tile_count"]
+          assert not list(root.glob(".hosted-pilot-*"))
+          print("PASS: exact graph staged; corrupt part and occupied slot refused; active selector unchanged")
+          PY
