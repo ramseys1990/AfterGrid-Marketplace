@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [standard, light, control]
+        profile: [small-cache, single-worker]
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
         include:
           - runner: ubuntu-24.04
@@ -53,11 +53,11 @@ jobs:
             --security-opt no-new-privileges -v "$PWD/source/modules/routing:/aftergrid:ro")
           limit=512m
           case "$PROFILE" in
-            standard) limit=1g ;;
-            light)
+            small-cache)
               sed -i 's/--mjolnir-max-cache-size 134217728/--mjolnir-max-cache-size 33554432/' source/modules/routing/config.sh
+              grep -q '33554432' source/modules/routing/config.sh ;;
+            single-worker)
               sed -i 's@valhalla_service /tmp/valhalla.json 2@valhalla_service /tmp/valhalla.json 1@' source/modules/routing/serve.sh
-              grep -q '33554432' source/modules/routing/config.sh
               grep -q 'valhalla.json 1' source/modules/routing/serve.sh ;;
           esac
           id=$(docker run -d "${args[@]}" --memory="$limit" --memory-swap="$limit" \
