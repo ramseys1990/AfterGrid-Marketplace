@@ -6,11 +6,11 @@ on:
 permissions:
   contents: read
 jobs:
-  monaco:
+  build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 42
     env:
-      SOURCE: https://download.geofabrik.de/europe/monaco-latest.osm.pbf
+      SOURCE: https://download.geofabrik.de/north-america/us/south-carolina-latest.osm.pbf
       IMAGE: ghcr.io/valhalla/valhalla:3.9.3
     steps:
       - name: Fetch and verify the regional extract independently of catalog refresh
@@ -20,16 +20,18 @@ jobs:
           mkdir input
           fetch() {
             curl --proto '=https' --proto-redir '=https' -fsSL --max-redirs 3 \
-              --connect-timeout 10 --max-time 45 --retry 2 --retry-delay 10 \
-              --retry-connrefused --retry-max-time 110 --max-filesize "$3" \
+              --connect-timeout 10 --max-time 900 --retry 2 --retry-delay 10 \
+              --retry-connrefused --retry-max-time 950 --max-filesize "$3" \
               -w '%{http_code} %{size_download} bytes from %{url_effective}\n' "$1" -o "$2"
           }
           fetch "$SOURCE.md5" digest 4096
-          fetch "$SOURCE" input/region.osm.pbf 16777216
+          fetch "$SOURCE" input/region.osm.pbf 536870912
           md5=$(awk 'NR==1 {print $1}' digest)
           [[ "$md5" =~ ^[a-fA-F0-9]{32}$ ]]
           echo "$md5  input/region.osm.pbf" | md5sum -c -
-          sha256sum input/region.osm.pbf
+          sha256sum input/region.osm.pbf | tee source.sha256
+          echo 'South Carolina routing graph, © OpenStreetMap contributors. ODbL 1.0 https://www.openstreetmap.org/copyright' > NOTICE
+          echo "Source: $SOURCE via Geofabrik. Valhalla 3.9.3. Temporary test data only." >> NOTICE
       - uses: actions/checkout@v6
         with:
           repository: ramseys1990/AfterGrid
@@ -46,10 +48,10 @@ jobs:
           args=(--network none --read-only --tmpfs /tmp --user 10001:10001 --cap-drop ALL
             --security-opt no-new-privileges -v "$PWD/source/modules/routing:/aftergrid:ro")
           sudo chown -R 10001:10001 input
-          docker run --rm "${args[@]}" --memory=2g --memory-swap=2g -v "$PWD/input:/routing" \
+          docker run --rm "${args[@]}" --memory=4g --memory-swap=4g -v "$PWD/input:/routing" \
             --entrypoint /bin/sh "$IMAGE" /aftergrid/build.sh initial
           mkdir restored parts
-          sudo tar -C input -cf - tiles | zstd -q -T2 | split -b 256K -d - parts/monaco.zst.
+          sudo tar -C input -cf - tiles | zstd -q -T2 | split -b 64M -d - parts/south-carolina.zst.
           sha256sum parts/* > SHA256SUMS
           sha256sum -c SHA256SUMS
           cat parts/* | zstd -dq | tar -C restored -xf -
@@ -57,21 +59,76 @@ jobs:
           test ! -e restored/region.osm.pbf
           sudo chown -R 10001:10001 restored/tiles
           sudo du -sb input/tiles parts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sc-graph
+          path: |
+            parts/
+            SHA256SUMS
+            NOTICE
+            source.sha256
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+  offline:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    env:
+      IMAGE: ghcr.io/valhalla/valhalla:3.9.3
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: ramseys1990/AfterGrid
+          ref: 4593a928b3d739913601cb496a65c6b26564da8f
+          path: source
+          persist-credentials: false
+          sparse-checkout: modules/routing
+      - uses: actions/download-artifact@v4
+        with:
+          name: sc-graph
+      - name: Serve restored graph without source data or network
+        shell: bash
+        run: |
+          set -euo pipefail
+          uname -m
+          docker pull "$IMAGE"
+          test "$(docker image inspect "$IMAGE" --format '{{.Architecture}}')" = "$ARCH"
+          sha256sum -c SHA256SUMS
+          mkdir restored
+          cat parts/* | zstd -dq | tar -C restored -xf -
+          test ! -e restored/region.osm.pbf
+          sudo chown -R 10001:10001 restored/tiles
+          args=(--network none --read-only --tmpfs /tmp --user 10001:10001 --cap-drop ALL
+            --security-opt no-new-privileges -v "$PWD/source/modules/routing:/aftergrid:ro")
           id=$(docker run -d "${args[@]}" --memory=512m --memory-swap=512m \
             -v "$PWD/restored:/routing:ro" --entrypoint /bin/sh "$IMAGE" /aftergrid/serve.sh)
           trap 'docker logs --tail 8 "$id"; docker rm -f "$id"' EXIT
           docker exec -i "$id" python3 - <<'PY'
           import json, time, urllib.request
-          for mode in ("auto","pedestrian","bicycle"):
-              data=json.dumps(dict(locations=[dict(lon=7.4218,lat=43.7311),dict(lon=7.4275,lat=43.7390)],costing=mode)).encode()
+          for mode in ("auto","pedestrian","bicycle","long-drive"):
+              long_trip=mode=="long-drive"
+              data=json.dumps(dict(locations=[dict(lon=-82.3940,lat=34.8526),dict(lon=-79.9311,lat=32.7765) if long_trip else dict(lon=-82.4090,lat=34.8485)],costing="auto" if long_trip else mode)).encode()
               for attempt in range(20):
                   try:
-                      with urllib.request.urlopen("http://127.0.0.1:8002/route",data,timeout=4) as response:
+                      with urllib.request.urlopen("http://127.0.0.1:8002/route",data,timeout=20) as response:
                           trip=json.load(response)["trip"]
                       break
                   except urllib.error.URLError:
                       if attempt==19: raise
                       time.sleep(1)
               assert trip["status"]==0 and trip["summary"]["length"]>0 and trip["legs"][0]["maneuvers"]
-              print(mode,trip["summary"]["length"],"km")
+              length=trip["summary"]["length"]
+              assert (300 < length < 500) if long_trip else (0.5 < length < 10)
+              print(mode,length,"km",trip["summary"]["time"],"seconds")
           PY
+          docker exec "$id" cat /sys/fs/cgroup/memory.peak
