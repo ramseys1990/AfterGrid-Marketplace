@@ -1,0 +1,176 @@
+name: Hosted Carolinas and Georgia routing pilot
+on:
+  push:
+    branches: [pilot/hosted-routing-pack]
+    paths: [.github/workflows/hosted-routing-carolinas.yml]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      SOURCE: https://download.geofabrik.de/north-america/us/
+      IMAGE: ghcr.io/valhalla/valhalla:3.9.3@sha256:cf618ccafdead96829282acc81a70aa00947c2f28ddcf118f0194acf2fbc7e9d
+    steps:
+      - name: Fetch matching Carolinas and Georgia extracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(df -B1 --output=avail . | tail -1)" -ge 12884901888
+          mkdir input
+          fetch() {
+            curl --proto '=https' --proto-redir '=https' -fsSL --max-redirs 3 \
+              --connect-timeout 10 --max-time 900 --retry 2 --retry-delay 10 \
+              --retry-connrefused --retry-max-time 950 --max-filesize "$3" \
+              -w '%{http_code} %{size_download} bytes from %{url_effective}\n' "$1" -o "$2"
+          }
+          echo 'North Carolina, South Carolina and Georgia, © OpenStreetMap contributors. ODbL 1.0 https://www.openstreetmap.org/copyright' > NOTICE
+          echo 'Geofabrik extracts, Valhalla 3.9.3, temporary routing test only.' >> NOTICE
+          for region in georgia north-carolina south-carolina; do
+            url="${SOURCE}${region}-latest.osm.pbf"
+            echo "$url" >> NOTICE
+            fetch "$url.md5" "$region.md5" 4096
+            fetch "$url" "$region.osm.pbf" 671088640
+            md5=$(awk 'NR==1 {print $1}' "$region.md5")
+            [[ "$md5" =~ ^[a-fA-F0-9]{32}$ ]]
+            echo "$md5  $region.osm.pbf" | md5sum -c -
+          done
+          sha256sum *.osm.pbf | tee source.sha256
+      - name: Merge matching snapshots and check road references
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends osmium-tool
+          ga=$(osmium fileinfo -g header.option.osmosis_replication_timestamp georgia.osm.pbf)
+          sc=$(osmium fileinfo -g header.option.osmosis_replication_timestamp south-carolina.osm.pbf)
+          nc=$(osmium fileinfo -g header.option.osmosis_replication_timestamp north-carolina.osm.pbf)
+          echo "Georgia $ga, North Carolina $nc, South Carolina $sc" | tee -a NOTICE
+          test -n "$ga" && test "$ga" = "$sc" && test "$ga" = "$nc"
+          osmium merge georgia.osm.pbf north-carolina.osm.pbf south-carolina.osm.pbf -o input/region.osm.pbf
+          osmium check-refs input/region.osm.pbf
+          sha256sum input/region.osm.pbf | tee -a source.sha256
+      - uses: actions/checkout@v6
+        with:
+          repository: ramseys1990/AfterGrid
+          ref: 4593a928b3d739913601cb496a65c6b26564da8f
+          path: source
+          persist-credentials: false
+          sparse-checkout: modules/routing
+      - name: Build offline and test a graph-only transfer
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull "$IMAGE"
+          docker image inspect "$IMAGE" --format '{{index .RepoDigests 0}}'
+          args=(--network none --read-only --tmpfs /tmp --user 10001:10001 --cap-drop ALL
+            --security-opt no-new-privileges -v "$PWD/source/modules/routing:/aftergrid:ro")
+          test "$(df -B1 --output=avail . | tail -1)" -ge 8589934592
+          sudo chown -R 10001:10001 input
+          docker run --rm "${args[@]}" --memory=4g --memory-swap=4g -v "$PWD/input:/routing" \
+            --entrypoint /bin/sh "$IMAGE" /aftergrid/build.sh initial
+          mkdir restored parts
+          sudo tar -C input -cf - tiles | zstd -q -T2 | split -b 64M -d - parts/carolinas-ga.zst.
+          sha256sum parts/* > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          cat parts/* | zstd -dq | tar -C restored -xf -
+          sudo diff -qr input/tiles restored/tiles
+          test ! -e restored/region.osm.pbf
+          sudo chown -R 10001:10001 restored/tiles
+          sudo du -sb input/tiles parts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: carolinas-ga-graph
+          path: |
+            parts/
+            SHA256SUMS
+            NOTICE
+            source.sha256
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+  offline:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    env:
+      IMAGE: ghcr.io/valhalla/valhalla:3.9.3@sha256:cf618ccafdead96829282acc81a70aa00947c2f28ddcf118f0194acf2fbc7e9d
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: ramseys1990/AfterGrid
+          ref: 4593a928b3d739913601cb496a65c6b26564da8f
+          path: source
+          persist-credentials: false
+          sparse-checkout: modules/routing
+      - uses: actions/download-artifact@v4
+        with:
+          name: carolinas-ga-graph
+      - name: Serve restored graph without source data or network
+        shell: bash
+        run: |
+          set -euo pipefail
+          uname -m
+          docker pull "$IMAGE"
+          test "$(docker image inspect "$IMAGE" --format '{{.Architecture}}')" = "$ARCH"
+          sha256sum -c SHA256SUMS
+          mkdir restored
+          cat parts/* | zstd -dq | tar -C restored -xf -
+          test ! -e restored/region.osm.pbf
+          sudo chown -R 10001:10001 restored/tiles
+          args=(--network none --read-only --tmpfs /tmp --user 10001:10001 --cap-drop ALL
+            --security-opt no-new-privileges -v "$PWD/source/modules/routing:/aftergrid:ro")
+          sed -i 's/--mjolnir-max-cache-size 134217728/--mjolnir-max-cache-size 33554432/' source/modules/routing/config.sh
+          grep -q '33554432' source/modules/routing/config.sh
+          sed -i 's@valhalla_service /tmp/valhalla.json 2@valhalla_service /tmp/valhalla.json 1@' source/modules/routing/serve.sh
+          grep -q 'valhalla.json 1' source/modules/routing/serve.sh
+          id=$(docker run -d "${args[@]}" --memory=512m --memory-swap=512m \
+            -v "$PWD/restored:/routing:ro" --entrypoint /bin/sh "$IMAGE" /aftergrid/serve.sh)
+          trap 'docker inspect -f "OOMKilled={{.State.OOMKilled}} status={{.State.Status}} exit={{.State.ExitCode}}" "$id"; docker logs --tail 8 "$id"; docker rm -f "$id"' EXIT
+          docker exec -i "$id" python3 - <<'PY'
+          import json, time, urllib.request
+          greenville=(-82.3940,34.8526)
+          atlanta=(-84.3880,33.7490)
+          augusta=(-81.9689,33.4752)
+          north_augusta=(-81.9712,33.4950)
+          charlotte=(-80.8431,35.2271)
+          rock_hill=(-81.0251,34.9249)
+          cases=[("Charlotte-Atlanta","auto",charlotte,atlanta,350,500),
+                 ("Atlanta-Charlotte","auto",atlanta,charlotte,350,500),
+                 ("Rock Hill-Charlotte","auto",rock_hill,charlotte,25,70),
+                 ("Greenville-Atlanta","auto",greenville,atlanta,190,310),
+                 ("Atlanta-Greenville","auto",atlanta,greenville,190,310),
+                 ("Greenville-Charleston","auto",greenville,(-79.9311,32.7765),300,500)]
+          for mode in ("auto","pedestrian","bicycle"):
+              cases.extend([("SC-GA",mode,north_augusta,augusta,1,20),
+                            ("GA-SC",mode,augusta,north_augusta,1,20)])
+          for name,mode,a,b,low,high in cases * 10:
+              data=json.dumps(dict(locations=[dict(lon=x,lat=y) for x,y in (a,b)],costing=mode,units="kilometers")).encode()
+              for attempt in range(20):
+                  try:
+                      with urllib.request.urlopen("http://127.0.0.1:8002/route",data,timeout=20) as response:
+                          trip=json.load(response)["trip"]
+                      break
+                  except urllib.error.HTTPError as exc:
+                      print(name,mode,exc.read()[:500])
+                      raise
+                  except urllib.error.URLError:
+                      if attempt==19: raise
+                      time.sleep(1)
+              assert trip["status"]==0 and trip["summary"]["length"]>0 and trip["legs"][0]["maneuvers"]
+              length=trip["summary"]["length"]
+              print(name,mode,length,"km",trip["summary"]["time"],"seconds",flush=True)
+              assert low < length < high and len(trip["legs"])==1 and trip["legs"][0]["shape"]
+          PY
+          docker exec "$id" cat /sys/fs/cgroup/memory.peak /sys/fs/cgroup/memory.events
+          docker exec "$id" grep -qx 'oom_kill 0' /sys/fs/cgroup/memory.events
