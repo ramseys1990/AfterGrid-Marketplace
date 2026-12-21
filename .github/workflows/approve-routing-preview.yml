@@ -1,0 +1,66 @@
+name: Publish approved routing preview
+on:
+  push:
+    branches: [routing/draft-carolinas-ga-20261220]
+    paths: [.github/workflows/approve-routing-preview.yml]
+permissions:
+  contents: read
+env:
+  TAG: routes-carolinas-ga-20261220-r1
+  TARGET: 222fba940815d790ae4314c67f45426221495298
+  DIGEST: 198bfa195caa3e35556c74a69dc9a78c75bb2b279e4da4b90f69bcb3a39c3a5b
+jobs:
+  approve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Verify and publish only the approved prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ramseys1990/AfterGrid-Marketplace
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --json isDraft,isPrerelease,targetCommitish,assets,url,body > draft.json
+          jq -e --arg target "$TARGET" '.isDraft and .isPrerelease and .targetCommitish == $target and (.assets|length==14) and (.body|contains("ODbL 1.0")) and .url=="https://github.com/ramseys1990/AfterGrid-Marketplace/releases/tag/untagged-419242645fbc7c66219c"' draft.json
+          gh release download "$TAG" --dir assets
+          echo "$DIGEST  assets/manifest.json" | sha256sum -c -
+          (cd assets && sha256sum --strict -c SHA256SUMS && jq -r '.parts[] | .sha256+"  "+.name' manifest.json | sha256sum -c -)
+          grep -F 'OpenStreetMap contributors' assets/NOTICE.txt
+          grep -F 'https://opendatacommons.org/licenses/odbl/1-0/' assets/NOTICE.txt
+          gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" | jq -e 'length == 0'
+          gh release edit "$TAG" --prerelease --latest=false --draft=false
+          gh api "repos/$GH_REPO/releases/tags/$TAG" | jq -e --arg target "$TARGET" '.draft == false and .prerelease == true and .target_commitish == $target and (.assets|length==14)'
+          gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha | grep -Fx "$TARGET"
+  public:
+    needs: approve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TARGET }}
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: ramseys1990/AfterGrid
+          ref: cec9dd629be326555e3302a9442caaf8a0d12ff0
+          path: appliance
+          persist-credentials: false
+      - name: Verify the unauthenticated AfterGrid download and offline import
+        run: |
+          set -euo pipefail
+          mkdir cache scratch
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path[:0] = ["appliance/core", "pilot/graph"]
+          import hosted_routes as routes
+          import stage
+          package = routes.download("cache", routes.AREAS)
+          assert stage.stage(Path("scratch"), package, routes.REGION, routes.MANIFEST) == "tiles"
+          tiles = list(Path("scratch/tiles").rglob("*.gph"))
+          assert len(tiles) == 726 and sum(t.stat().st_size for t in tiles) == routes.TILES
+          print("Public transfer and import verified", len(tiles), routes.TILES)
+          PY
