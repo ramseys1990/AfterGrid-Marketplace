@@ -4,7 +4,8 @@ on:
     branches: [routing/draft-carolinas-ga-20261220]
     paths: [.github/workflows/check-graph-draft.yml]
 permissions:
-  contents: read
+  # GitHub hides unpublished releases from read-only tokens.
+  contents: write
 jobs:
   transfer:
     runs-on: ubuntu-24.04
@@ -25,6 +26,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          gh release view routes-carolinas-ga-20261220-r1 --json targetCommitish --jq .targetCommitish | grep -Fx 222fba940815d790ae4314c67f45426221495298
           gh release download routes-carolinas-ga-20261220-r1 --dir release
           (cd release && sha256sum -c SHA256SUMS)
       - name: Run downloader refusal checks
