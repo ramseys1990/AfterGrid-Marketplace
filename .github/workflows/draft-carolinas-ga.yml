@@ -1,0 +1,83 @@
+name: Stage the reviewed Carolinas and Georgia graph
+on:
+  push:
+    branches: [routing/draft-carolinas-ga-20261220]
+    paths: [.github/workflows/draft-carolinas-ga.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_REPO: ramseys1990/AfterGrid-Marketplace
+      TAG: routes-carolinas-ga-20261220-r1
+      TARGET: 222fba940815d790ae4314c67f45426221495298
+      DIGEST: 198bfa195caa3e35556c74a69dc9a78c75bb2b279e4da4b90f69bcb3a39c3a5b
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TARGET }}
+          persist-credentials: false
+      - name: Verify the exact pilot artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/50881207126" | jq -e '.conclusion == "success" and .head_sha == "83803694aeeec897710245adccb4675209892e8b"'
+          gh api "repos/$GH_REPO/actions/artifacts/17474355472/zip" > graphs.zip
+          echo "38b78e91990e119aa0b378f437bb9f8d50187752aab2e68bbf63bc1d5f308f2d  graphs.zip" | sha256sum -c -
+          mkdir assets
+          unzip -j graphs.zip 'carolinas-ga/*' source.sha256 -d assets
+          echo "$DIGEST  assets/manifest.json" | sha256sum -c -
+          jq -e '.snapshot == "2026-12-20T21:21:20Z" and .size == 1721783656 and .count == 726 and .source_sha256 == "615b68c682495748ac60807c829238e95ebf36329e92defe6c8ed61e9e813ea3" and (.parts | length == 10)' assets/manifest.json
+          mkdir scratch
+          python3 pilot/graph/stage.py scratch assets carolinas-ga "$DIGEST"
+          test -f scratch/tiles/.aftergrid-ready
+          test "$(find assets -type f | wc -l)" = 12
+      - name: Prepare attribution and checksums
+        run: |
+          set -euo pipefail
+          cat > assets/NOTICE.txt <<'EOF'
+          North Carolina, South Carolina and Georgia routing database
+          © OpenStreetMap contributors. https://www.openstreetmap.org/copyright
+          This database is available under the Open Database License 1.0 (ODbL).
+          https://opendatacommons.org/licenses/odbl/1-0/
+          Download all ten graph.zst parts from this release for the complete
+          machine-readable derived database. Concatenate in numerical order and
+          decompress with Zstandard to read the tar archive of Valhalla tiles.
+          Keep this notice and credit OpenStreetMap contributors when using the data.
+
+          Source extracts processed by Geofabrik GmbH
+          https://download.geofabrik.de/north-america/us/georgia.html
+          https://download.geofabrik.de/north-america/us/north-carolina.html
+          https://download.geofabrik.de/north-america/us/south-carolina.html
+          Snapshot 2026-12-20 21:21:20 UTC. Merged with osmium and built with Valhalla 3.9.3.
+          https://github.com/ramseys1990/AfterGrid-Marketplace/actions/runs/50881207126
+          https://github.com/ramseys1990/AfterGrid-Marketplace/releases/tag/routes-carolinas-ga-20261220-r1
+          EOF
+          cat > notes.md <<'EOF'
+          Offline driving, walking and cycling routes for North Carolina, South Carolina and Georgia, including cross-state routes within this region.
+
+          **Preview for testing.** AfterGrid 2.0.1 does not import these files through the portal. Keep your existing routing files intact. The graph uses Valhalla 3.9.3. The ten parts total 655 MB and expand to 1.72 GB of tiles. Allow room for both copies and any retained graph.
+
+          The full routing database is in graph.zst.00 through graph.zst.09. Download all ten parts and verify SHA256SUMS before use. See NOTICE.txt for extraction instructions and attribution.
+
+          © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Extracts by [Geofabrik](https://download.geofabrik.de/) from December 20, 2026.
+          EOF
+          (cd assets && sha256sum NOTICE.txt source.sha256 manifest.json graph.zst.* > SHA256SUMS)
+      - name: Create an unpublished draft and verify the uploaded bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" --target "$TARGET" --draft --prerelease --latest=false \
+            --title "Carolinas and Georgia offline routes · 2026-12-20" --notes-file notes.md assets/*
+          gh release view "$TAG" --json isDraft,isPrerelease,targetCommitish,assets,url > draft.json
+          jq -e --arg target "$TARGET" '.isDraft and .isPrerelease and .targetCommitish == $target and (.assets | length == 14)' draft.json
+          for file in assets/*; do
+            sum=$(sha256sum "$file" | cut -d' ' -f1)
+            jq -e --arg name "$(basename "$file")" --arg sum "sha256:$sum" '[.assets[] | select(.name==$name and .digest==$sum and .state=="uploaded")] | length==1' draft.json
+          done
+          jq -r .url draft.json
