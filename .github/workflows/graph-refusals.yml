@@ -1,0 +1,16 @@
+name: Graph import refusal checks
+on:
+  push:
+    branches: [pilot/verified-graph-switch]
+    paths: ['pilot/graph/**', '.github/workflows/graph-refusals.yml']
+permissions:
+  contents: read
+jobs:
+  refusal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 pilot/graph/refusal.py
