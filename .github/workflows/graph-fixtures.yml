@@ -1,5 +1,6 @@
-name: Build verified routing fixtures
+name: Verify offline routing packages
 on:
+  workflow_dispatch:
   push:
     branches: [pilot/verified-graph-switch]
     paths: [.github/workflows/graph-fixtures.yml]
@@ -9,6 +10,9 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
+    outputs:
+      small: ${{ steps.package.outputs.liechtenstein }}
+      regional: ${{ steps.package.outputs.carolinas-ga }}
     env:
       SOURCE: https://download.geofabrik.de/north-america/us/
       IMAGE: ghcr.io/valhalla/valhalla:3.9.3@sha256:cf618ccafdead96829282acc81a70aa00947c2f28ddcf118f0194acf2fbc7e9d
@@ -61,7 +65,8 @@ jobs:
           sparse-checkout: |
             modules/routing
             worker/routing
-      - name: Build offline and test a graph-only transfer
+      - name: Build and package graph tiles offline
+        id: package
         shell: bash
         run: |
           set -euo pipefail
@@ -112,6 +117,8 @@ jobs:
                           count=len(tiles), size=sum(t.stat().st_size for t in tiles), parts=parts)
               path = dest / 'manifest.json'
               path.write_text(json.dumps(data, sort_keys=True)+'\n')
+              with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+                  print(f'{region}={digest(path)}', file=out)
               print('Manifest', region, digest(path), data['count'], data['size'], sum(p['size'] for p in parts))
           PY
       - uses: actions/upload-artifact@v4
@@ -121,3 +128,37 @@ jobs:
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
+  receiver:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    env:
+      IMAGE: ghcr.io/valhalla/valhalla:3.9.3@sha256:cf618ccafdead96829282acc81a70aa00947c2f28ddcf118f0194acf2fbc7e9d
+      ARCH: ${{ matrix.arch }}
+      SMALL: ${{ needs.build.outputs.small }}
+      REGIONAL: ${{ needs.build.outputs.regional }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: ramseys1990/AfterGrid
+          ref: c6d9d562f378d631dc551175c347e9480b21df5a
+          path: source
+          sparse-checkout: modules/routing
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-graphs
+          path: package
+      - run: docker pull "$IMAGE"
+      - run: bash pilot/graph/switch.sh
