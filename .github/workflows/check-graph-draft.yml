@@ -1,0 +1,63 @@
+name: Check the route downloader against release assets
+on:
+  push:
+    branches: [routing/draft-carolinas-ga-20261220]
+    paths: [.github/workflows/check-graph-draft.yml]
+permissions:
+  contents: read
+jobs:
+  transfer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 222fba940815d790ae4314c67f45426221495298
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: ramseys1990/AfterGrid
+          ref: cec9dd629be326555e3302a9442caaf8a0d12ff0
+          path: appliance
+          persist-credentials: false
+      - name: Download the reviewed assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download routes-carolinas-ga-20261220-r1 --dir release
+          (cd release && sha256sum -c SHA256SUMS)
+      - name: Run downloader refusal checks
+        working-directory: appliance
+        run: |
+          python3 -m pip install pytest
+          python3 -m pytest -q tests/test_hosted_routes.py
+      - name: Transfer and stage the full package without a public endpoint
+        run: |
+          set -euo pipefail
+          mkdir cache scratch
+          python3 - <<'PY'
+          from pathlib import Path
+          import sys
+          from unittest.mock import patch
+          sys.path.insert(0, 'appliance/core')
+          sys.path.insert(0, 'pilot/graph')
+          import hosted_routes as routes
+          import stage
+          def read_asset(url, timeout):
+              assert url.startswith(routes.BASE)
+              name = url.removeprefix(routes.BASE)
+              assert Path(name).name == name
+              stream = (Path("release") / name).open("rb")
+              stream.status = 200
+              stream.headers = {}
+              return stream
+          with patch("urllib.request.build_opener") as opener:
+              opener.return_value.open.side_effect = read_asset
+              package = routes.download("cache", routes.AREAS)
+              assert opener.return_value.open.call_count == 11
+          assert stage.stage(Path("scratch"), package, routes.REGION, routes.MANIFEST) == "tiles"
+          tiles = list(Path("scratch/tiles").rglob("*.gph"))
+          assert len(tiles) == 726 and sum(t.stat().st_size for t in tiles) == routes.TILES
+          print("Verified release assets through cache and graph staging.")
+          PY
