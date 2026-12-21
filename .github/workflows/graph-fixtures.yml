@@ -1,0 +1,164 @@
+name: Verify offline routing packages
+on:
+  workflow_dispatch:
+  push:
+    branches: [pilot/verified-graph-switch]
+    paths: [.github/workflows/graph-fixtures.yml]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    outputs:
+      small: ${{ steps.package.outputs.liechtenstein }}
+      regional: ${{ steps.package.outputs.carolinas-ga }}
+    env:
+      SOURCE: https://download.geofabrik.de/north-america/us/
+      IMAGE: ghcr.io/valhalla/valhalla:3.9.3@sha256:cf618ccafdead96829282acc81a70aa00947c2f28ddcf118f0194acf2fbc7e9d
+    steps:
+      - name: Fetch matching Carolinas and Georgia extracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(df -B1 --output=avail . | tail -1)" -ge 12884901888
+          mkdir input
+          fetch() {
+            curl --proto '=https' --proto-redir '=https' -fsSL --max-redirs 3 \
+              --connect-timeout 10 --max-time 900 --retry 2 --retry-delay 10 \
+              --retry-connrefused --retry-max-time 950 --max-filesize "$3" \
+              -w '%{http_code} %{size_download} bytes from %{url_effective}\n' "$1" -o "$2"
+          }
+          echo 'North Carolina, South Carolina and Georgia, © OpenStreetMap contributors. ODbL 1.0 https://www.openstreetmap.org/copyright' > NOTICE
+          echo 'Geofabrik extracts, Valhalla 3.9.3, temporary routing test only.' >> NOTICE
+          for region in georgia north-carolina south-carolina; do
+            url="${SOURCE}${region}-latest.osm.pbf"
+            echo "$url" >> NOTICE
+            fetch "$url.md5" "$region.md5" 4096
+            fetch "$url" "$region.osm.pbf" 671088640
+            md5=$(awk 'NR==1 {print $1}' "$region.md5")
+            [[ "$md5" =~ ^[a-fA-F0-9]{32}$ ]]
+            echo "$md5  $region.osm.pbf" | md5sum -c -
+          done
+          sha256sum *.osm.pbf | tee source.sha256
+      - name: Merge matching snapshots and check road references
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends osmium-tool
+          ga=$(osmium fileinfo -g header.option.osmosis_replication_timestamp georgia.osm.pbf)
+          sc=$(osmium fileinfo -g header.option.osmosis_replication_timestamp south-carolina.osm.pbf)
+          nc=$(osmium fileinfo -g header.option.osmosis_replication_timestamp north-carolina.osm.pbf)
+          echo "Georgia $ga, North Carolina $nc, South Carolina $sc" | tee -a NOTICE
+          test -n "$ga" && test "$ga" = "$sc" && test "$ga" = "$nc"
+          echo "SNAPSHOT=$sc" >> "$GITHUB_ENV"
+          osmium merge georgia.osm.pbf north-carolina.osm.pbf south-carolina.osm.pbf -o input/region.osm.pbf
+          osmium check-refs input/region.osm.pbf
+          sha256sum input/region.osm.pbf | tee -a source.sha256
+      - uses: actions/checkout@v6
+        with:
+          repository: ramseys1990/AfterGrid
+          ref: c6d9d562f378d631dc551175c347e9480b21df5a
+          path: source
+          persist-credentials: false
+          sparse-checkout: |
+            modules/routing
+            worker/routing
+      - name: Build and package graph tiles offline
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull "$IMAGE"
+          docker image inspect "$IMAGE" --format '{{index .RepoDigests 0}}'
+          args=(--network none --read-only --tmpfs /tmp --user 10001:10001 --cap-drop ALL
+            --security-opt no-new-privileges -v "$PWD/source/modules/routing:/aftergrid:ro")
+          test "$(df -B1 --output=avail . | tail -1)" -ge 8589934592
+          mkdir small
+          curl -fsSL --retry 2 --max-time 90 https://raw.githubusercontent.com/valhalla/valhalla/3.9.3/test/data/liechtenstein-latest.osm.pbf -o small/region.osm.pbf
+          test "$(git hash-object small/region.osm.pbf)" = 2c5877699db20b0b5bdab999586528c3ddb0ae63
+          echo 'Liechtenstein test fixture from Valhalla 3.9.3, © OpenStreetMap contributors, ODbL 1.0.' >> NOTICE
+          args+=(-v "$PWD/source/worker/routing:/builder:ro")
+          sudo chown -R 10001:10001 input small
+          docker run --rm "${args[@]}" --memory=2g --memory-swap=2g -v "$PWD/small:/routing" \
+            --entrypoint /bin/sh "$IMAGE" /builder/build.sh initial
+          docker run --rm "${args[@]}" --memory=4g --memory-swap=4g -v "$PWD/input:/routing" \
+            --entrypoint /bin/sh "$IMAGE" /builder/build.sh initial
+          sudo chown -R "$(id -u):$(id -g)" input/tiles small/tiles
+          mkdir output
+          cp NOTICE source.sha256 output/
+          for pair in small:liechtenstein input:carolinas-ga; do
+            folder=${pair%:*}
+            region=${pair#*:}
+            mkdir "output/$region"
+            (cd "$folder" && find tiles -type f -name '*.gph' -print0 | LC_ALL=C sort -z | tar --format=ustar --null -T - -cf -) |
+              zstd -q -T2 | split -b 64M -d - "output/$region/graph.zst."
+          done
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          for folder, region, areas in [('small','liechtenstein',['liechtenstein']),
+                                        ('input','carolinas-ga',['georgia','north-carolina','south-carolina'])]:
+              root = Path(folder)
+              dest = Path('output') / region
+              tiles = list((root / 'tiles').rglob('*.gph'))
+              def digest(path):
+                  with path.open('rb') as stream:
+                      return hashlib.file_digest(stream, 'sha256').hexdigest()
+              parts = [dict(name=p.name, size=p.stat().st_size, sha256=digest(p))
+                       for p in sorted(dest.glob('graph.zst.*'))]
+              assert 0 < len(parts) <= 32 and tiles
+              data = dict(format='aftergrid-graph-test-1', region=region, areas=areas,
+                          image=os.environ['IMAGE'], license='ODbL-1.0',
+                          attribution='OpenStreetMap contributors',
+                          source_sha256=digest(root / 'region.osm.pbf'),
+                          snapshot=os.environ['SNAPSHOT'] if folder=='input' else 'valhalla-3.9.3',
+                          count=len(tiles), size=sum(t.stat().st_size for t in tiles), parts=parts)
+              path = dest / 'manifest.json'
+              path.write_text(json.dumps(data, sort_keys=True)+'\n')
+              with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+                  print(f'{region}={digest(path)}', file=out)
+              print('Manifest', region, digest(path), data['count'], data['size'], sum(p['size'] for p in parts))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-graphs
+          path: output/
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  receiver:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    env:
+      IMAGE: ghcr.io/valhalla/valhalla:3.9.3@sha256:cf618ccafdead96829282acc81a70aa00947c2f28ddcf118f0194acf2fbc7e9d
+      ARCH: ${{ matrix.arch }}
+      SMALL: ${{ needs.build.outputs.small }}
+      REGIONAL: ${{ needs.build.outputs.regional }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: ramseys1990/AfterGrid
+          ref: c6d9d562f378d631dc551175c347e9480b21df5a
+          path: source
+          sparse-checkout: modules/routing
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-graphs
+          path: package
+      - run: docker pull "$IMAGE"
+      - run: bash pilot/graph/switch.sh
